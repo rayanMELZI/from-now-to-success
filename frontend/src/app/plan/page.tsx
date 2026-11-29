@@ -580,16 +580,23 @@ function PlanPage() {
     }
   }
 
-  /** Keeps the day being looked at as a new preset; true once it is saved. */
-  async function saveDayAsPreset(name: string): Promise<boolean> {
+  /**
+   * Keeps a day's plan — the one being looked at or any earlier one — as a
+   * new preset; true once it is saved.
+   */
+  async function saveDayAsPreset(name: string, date: string): Promise<boolean> {
     if (!day) return false;
     // Thrown errors are shown by the dialog, which called this.
     const saved = await api<PlanPreset>("/api/plan/presets/from-day", {
       method: "POST",
-      body: { name, date: day.date },
+      body: { name, date },
     });
     await loadPresets();
-    setNotice(`Saved as the preset "${saved.name}"`);
+    setNotice(
+      date === day.date
+        ? `Saved as the preset "${saved.name}"`
+        : `${dayLabel(date, day.today)} saved as the preset "${saved.name}"`,
+    );
     return true;
   }
 
@@ -650,7 +657,7 @@ function PlanPage() {
             )}
             <button
               onClick={() => setPresetsOpen(true)}
-              title="Day presets: start a day from a template, or keep this one as one"
+              title="Day presets: start a day from a template, or keep this day or a past one as one"
               className="btn btn-ghost h-9 min-h-0 px-2.5 text-xs"
             >
               <LayoutTemplate size={15} />
@@ -929,6 +936,9 @@ function PlanPage() {
         presets={presets}
         habits={habits}
         dayHasPlan={blocks.length > 0}
+        date={day?.date ?? ""}
+        plannedDates={day?.plannedDates ?? []}
+        labelDay={(iso) => (day ? dayOptionLabel(iso, day.today) : iso)}
         busy={busy}
         onChanged={loadPresets}
         onApply={applyPreset}
