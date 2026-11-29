@@ -109,6 +109,14 @@ function shortDate(iso: string): string {
   });
 }
 
+/** How a planned day reads in a picker: "Yesterday · 30 Aug", "Thu 14 Aug". */
+function dayOptionLabel(iso: string, today: string): string {
+  const delta = daysBetween(today, iso);
+  return delta >= -1 && delta <= 1
+    ? `${dayLabel(iso, today)} · ${shortDate(iso)}`
+    : dayLabel(iso, today);
+}
+
 /** A task on its way from the side panel into the composer. */
 interface TaskDraft {
   taskId: number;
@@ -1075,10 +1083,7 @@ function EmptyDay({
           >
             {plannedDates.map((d) => (
               <option key={d} value={d}>
-                {dayLabel(d, today)}
-                {daysBetween(today, d) >= -1 && daysBetween(today, d) <= 1
-                  ? ` · ${shortDate(d)}`
-                  : ""}
+                {dayOptionLabel(d, today)}
               </option>
             ))}
           </select>
