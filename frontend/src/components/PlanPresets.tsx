@@ -42,7 +42,8 @@ const draftLine = (time: string, title = "", habitId: number | null = null): Dra
 
 /**
  * Everything about presets in one place: the list, using one on the day being
- * looked at, saving that day as a new one, and editing or deleting them.
+ * looked at, saving that day — or any day already planned — as a new one, and
+ * editing or deleting them.
  */
 export function PresetsDialog({
   open,
@@ -50,6 +51,9 @@ export function PresetsDialog({
   presets,
   habits,
   dayHasPlan,
+  date,
+  plannedDates,
+  labelDay,
   busy,
   onChanged,
   onApply,
@@ -61,15 +65,23 @@ export function PresetsDialog({
   habits: Habit[];
   /** A preset only ever goes onto an empty day; with a plan, it can be saved instead. */
   dayHasPlan: boolean;
+  /** The day being looked at. */
+  date: string;
+  /** Every day that has a plan, most recent first — what a preset can be saved from. */
+  plannedDates: string[];
+  /** How a day reads in the picker ("Yesterday · 30 Aug"). */
+  labelDay: (iso: string) => string;
   busy: boolean;
   /** The list changed on the server: read it again. */
   onChanged: () => Promise<void>;
   onApply: (preset: PlanPreset) => Promise<void>;
-  onSaveDay: (name: string) => Promise<boolean>;
+  /** Saves the plan of `date` as a preset named `name`; true once it is saved. */
+  onSaveDay: (name: string, date: string) => Promise<boolean>;
 }) {
   // null: the list; "new": a blank preset; a preset: that one being edited.
   const [editing, setEditing] = useState<PlanPreset | "new" | null>(null);
   const [saveName, setSaveName] = useState("");
+  const [source, setSource] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -100,11 +112,22 @@ export function PresetsDialog({
       await onChanged();
     });
 
+  // The day on screen when it has a plan — that is what "save this day"
+  // means — otherwise the latest planned day before it, the one most likely
+  // worth keeping; failing that, the nearest later one.
+  const sources =
+    dayHasPlan && !plannedDates.includes(date) ? [date, ...plannedDates] : plannedDates;
+  const fallback = dayHasPlan
+    ? date
+    : (sources.find((d) => d < date) ?? sources[sources.length - 1] ?? null);
+  // A day emptied since it was picked drops off the list; never stay stuck on it.
+  const chosen = source !== null && sources.includes(source) ? source : fallback;
+
   const saveDay = () =>
     attempt(async () => {
       const name = saveName.trim();
-      if (!name) return;
-      if (await onSaveDay(name)) setSaveName("");
+      if (!name || !chosen) return;
+      if (await onSaveDay(name, chosen)) setSaveName("");
     });
 
   const disabled = busy || working;
@@ -219,10 +242,29 @@ export function PresetsDialog({
           )}
 
           <div className="flex flex-col gap-3 border-t border-line pt-4">
-            {dayHasPlan && (
+            {chosen && (
               <div className="flex flex-wrap items-end gap-2">
+                {/* A past day that went well is as good a template as today:
+                    any planned day can be kept, not just the one on screen. */}
+                <label className="w-full sm:w-auto">
+                  <span className="field-label mb-0.5">Save a day as a preset</span>
+                  <select
+                    value={chosen}
+                    onChange={(e) => setSource(e.target.value)}
+                    disabled={disabled}
+                    aria-label="Which day to save"
+                    className="field py-2 sm:w-44"
+                  >
+                    {sources.map((d) => (
+                      <option key={d} value={d}>
+                        {labelDay(d)}
+                        {d === date ? " (this day)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="min-w-0 flex-1">
-                  <span className="field-label mb-0.5">Save this day as a preset</span>
+                  <span className="field-label mb-0.5">Name</span>
                   <input
                     value={saveName}
                     onChange={(e) => setSaveName(e.target.value)}

@@ -33,7 +33,8 @@ cells on the map — from *now* to *success*.
   hideable panel beside the plan and be pulled into it; ticking the plan line
   ticks the task. Neither touches points.
 - **Day presets** for the plan: named templates ("Workday", "Gym day") written
-  line by line or saved from a day you planned. An empty day starts from a
+  line by line or saved from a day you planned — the one on screen or any
+  past day, picked from a list. An empty day starts from a
   preset in one tap — or, as before, from a copy of another day — and stays
   yours to change. Ticks and task links are never part of a preset.
 - **Select** on the plan: pick lines, then move them all earlier or later,
