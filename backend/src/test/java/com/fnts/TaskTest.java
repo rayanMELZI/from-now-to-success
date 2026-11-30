@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fnts.task.Task;
 import com.fnts.task.TaskDtos;
+import com.fnts.task.TaskGroup;
 import com.fnts.task.TaskTag;
 
 class TaskTest {
@@ -51,6 +52,25 @@ class TaskTest {
         List<TaskDtos.TagResponse> tags = TaskDtos.toResponse(task).tags();
         assertEquals(List.of(3L, 7L), tags.stream().map(TaskDtos.TagResponse::id).toList());
         assertEquals("red", tags.get(0).color());
+    }
+
+    @Test
+    void aTaskOutOfAnyGroupSaysSo() {
+        assertNull(TaskDtos.toResponse(new Task()).groupId());
+    }
+
+    @Test
+    void aTaskCarriesTheIdOfItsGroup() {
+        TaskGroup group = new TaskGroup();
+        group.setId(4L);
+        group.setName("Move flat");
+        group.setColor("teal");
+        Task task = new Task();
+        task.setGroup(group);
+        assertEquals(4L, TaskDtos.toResponse(task).groupId());
+        TaskDtos.GroupResponse response = TaskDtos.toResponse(group);
+        assertEquals("Move flat", response.name());
+        assertNull(response.note());
     }
 
     @Test
