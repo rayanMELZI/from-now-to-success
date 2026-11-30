@@ -32,6 +32,12 @@ cells on the map — from *now* to *success*.
   carry coloured **tags** (up to 5 each) to filter or sort the list by, sit in a
   hideable panel beside the plan and be pulled into it; ticking the plan line
   ticks the task. Neither touches points.
+- **Task groups**: tasks about the same problem ("Move flat") gathered in one
+  group, with an optional note on what it is about. Unlike tags a task sits in
+  one group at most. The *By group* view shows each group as its own card —
+  folded away or open, with its count and overdue tasks, and a field to add
+  straight into it — then whatever is in no group. Deleting a group keeps its
+  tasks, or takes its open ones with it if you ask.
 - **Day presets** for the plan: named templates ("Workday", "Gym day") written
   line by line or saved from a day you planned — the one on screen or any
   past day, picked from a list. An empty day starts from a
