@@ -49,6 +49,12 @@ cells on the map — from *now* to *success*.
   light marks (`**bold**`, `_italic_`, `~~struck~~`, `++underlined++`,
   `{red:coloured}`), the same as the mobile app, and the marks count towards
   each field's length limit.
+- **Export all your data** from Settings → Your data, to study it elsewhere:
+  a ZIP with the full JSON (`export.json`) and spreadsheet-ready CSV files —
+  habits with a tally of every answer, each check-in with the reason given for
+  a miss and when it was answered, the done rate of each habit per day of the
+  week, timer runs, daily plans and tasks (plain text, local times). The JSON
+  alone is also offered (`GET /api/users/me/export?format=zip|json`).
 - A push notification asks about your day at your chosen hour — only on days
   you haven't finished checking in.
 - The in-app feedback button sends ideas to the developer: each one is
