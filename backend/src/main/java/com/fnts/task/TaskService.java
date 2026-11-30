@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fnts.checkin.Periods;
 import com.fnts.common.ApiException;
+import com.fnts.task.TaskDtos.GroupRequest;
+import com.fnts.task.TaskDtos.GroupResponse;
 import com.fnts.task.TaskDtos.TagRequest;
 import com.fnts.task.TaskDtos.TagResponse;
 import com.fnts.task.TaskDtos.TaskListResponse;
@@ -31,12 +33,14 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final TaskTagRepository tagRepository;
+    private final TaskGroupRepository groupRepository;
     private final UserRepository userRepository;
 
     public TaskService(TaskRepository taskRepository, TaskTagRepository tagRepository,
-                       UserRepository userRepository) {
+                       TaskGroupRepository groupRepository, UserRepository userRepository) {
         this.taskRepository = taskRepository;
         this.tagRepository = tagRepository;
+        this.groupRepository = groupRepository;
         this.userRepository = userRepository;
     }
 
@@ -56,7 +60,11 @@ public class TaskService {
                 .stream()
                 .map(TaskDtos::toResponse)
                 .toList();
-        return new TaskListResponse(Periods.logicalToday(user), open, done, tags);
+        List<GroupResponse> groups = groupRepository.findByUserIdOrderByIdAsc(userId)
+                .stream()
+                .map(TaskDtos::toResponse)
+                .toList();
+        return new TaskListResponse(Periods.logicalToday(user), open, done, tags, groups);
     }
 
     @Transactional
@@ -68,6 +76,7 @@ public class TaskService {
         }
         Task task = new Task();
         task.setUser(user);
+        if (request.groupId() != null) task.setGroup(getOwnedGroup(userId, request.groupId()));
         apply(userId, task, request);
         return TaskDtos.toResponse(taskRepository.save(task));
     }
@@ -76,6 +85,14 @@ public class TaskService {
     public TaskResponse update(Long userId, Long taskId, TaskRequest request) {
         Task task = getOwned(userId, taskId);
         apply(userId, task, request);
+        return TaskDtos.toResponse(task);
+    }
+
+    /** Moves a task into a group, or out of any with a null group id. */
+    @Transactional
+    public TaskResponse setGroup(Long userId, Long taskId, Long groupId) {
+        Task task = getOwned(userId, taskId);
+        task.setGroup(groupId == null ? null : getOwnedGroup(userId, groupId));
         return TaskDtos.toResponse(task);
     }
 
@@ -123,6 +140,43 @@ public class TaskService {
         tagRepository.delete(getOwnedTag(userId, tagId));
     }
 
+    @Transactional
+    public GroupResponse addGroup(Long userId, GroupRequest request) {
+        User user = load(userId);
+        if (groupRepository.countByUserId(userId) >= TaskDtos.MAX_GROUPS) {
+            throw ApiException.badRequest(
+                    "You can have at most " + TaskDtos.MAX_GROUPS + " groups");
+        }
+        TaskGroup group = new TaskGroup();
+        group.setUser(user);
+        applyGroup(userId, group, request);
+        return TaskDtos.toResponse(groupRepository.save(group));
+    }
+
+    @Transactional
+    public GroupResponse updateGroup(Long userId, Long groupId, GroupRequest request) {
+        TaskGroup group = getOwnedGroup(userId, groupId);
+        applyGroup(userId, group, request);
+        return TaskDtos.toResponse(group);
+    }
+
+    /**
+     * Drops a group. Its tasks stay on the list, out of any group — unless
+     * {@code withTasks} is set, then its open tasks go too (finished ones
+     * stay in the finished list).
+     */
+    @Transactional
+    public void deleteGroup(Long userId, Long groupId, boolean withTasks) {
+        TaskGroup group = getOwnedGroup(userId, groupId);
+        List<Task> members = taskRepository.findByUserIdAndGroupId(userId, groupId);
+        for (Task task : members) {
+            if (withTasks && !task.isDone()) taskRepository.delete(task);
+            else task.setGroup(null);
+        }
+        taskRepository.flush();
+        groupRepository.delete(group);
+    }
+
     public Task getOwned(Long userId, Long taskId) {
         return taskRepository.findByIdAndUserId(taskId, userId)
                 .orElseThrow(() -> ApiException.notFound("Task not found"));
@@ -150,6 +204,26 @@ public class TaskService {
         }
         tag.setName(name);
         tag.setColor(request.color());
+    }
+
+    /** Names are encrypted, so uniqueness is checked here rather than by an index. */
+    private void applyGroup(Long userId, TaskGroup group, GroupRequest request) {
+        String name = request.name().trim();
+        boolean taken = groupRepository.findByUserIdOrderByIdAsc(userId).stream()
+                .anyMatch(other -> !other.getId().equals(group.getId())
+                        && other.getName().equalsIgnoreCase(name));
+        if (taken) {
+            throw ApiException.conflict("You already have a group called \"" + name + "\"");
+        }
+        String note = request.note() == null ? "" : request.note().trim();
+        group.setName(name);
+        group.setNote(note.isEmpty() ? null : note);
+        group.setColor(request.color());
+    }
+
+    private TaskGroup getOwnedGroup(Long userId, Long groupId) {
+        return groupRepository.findByIdAndUserId(groupId, userId)
+                .orElseThrow(() -> ApiException.notFound("Group not found"));
     }
 
     private TaskTag getOwnedTag(Long userId, Long tagId) {
