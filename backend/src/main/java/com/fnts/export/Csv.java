@@ -1,7 +1,5 @@
 package com.fnts.export;
 
-import java.util.List;
-
 /**
  * A spreadsheet-ready CSV table built row by row (RFC 4180: comma separated,
  * CRLF line ends, quotes doubled). Nulls are empty cells.
@@ -20,11 +18,6 @@ final class Csv {
             out.append(cell(cells[i]));
         }
         out.append("\r\n");
-        return this;
-    }
-
-    Csv rows(List<Object[]> rows) {
-        rows.forEach(this::row);
         return this;
     }
 
