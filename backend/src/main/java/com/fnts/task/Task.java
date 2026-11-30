@@ -58,6 +58,11 @@ public class Task {
     @Column(name = "done_at")
     private Instant doneAt;
 
+    /** The problem it belongs to, if any; a task sits in one group at most. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private TaskGroup group;
+
     /** Its labels; batch-loaded so a whole list costs a handful of queries. */
     @ManyToMany
     @JoinTable(name = "task_tag_links",
