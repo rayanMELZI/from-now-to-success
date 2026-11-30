@@ -23,7 +23,8 @@ public final class ExportDtos {
                          List<PlanEntry> plan,
                          List<PresetEntry> presets,
                          List<TaskEntry> tasks,
-                         List<TagEntry> taskTags) {}
+                         List<TagEntry> taskTags,
+                         List<GroupEntry> taskGroups) {}
 
     public record Profile(String username, String email, Instant memberSince,
                           String timezone, int reminderHour, int dayEndHour,
@@ -60,7 +61,11 @@ public final class ExportDtos {
     public record PresetLineEntry(String endTime, String title, Long habitId) {}
 
     public record TaskEntry(Long id, String title, LocalDate dueDate, boolean done,
-                            Instant doneAt, Instant createdAt, List<String> tags) {}
+                            Instant doneAt, Instant createdAt, List<String> tags,
+                            /** The name of the group it sits in; null for none. */
+                            String group) {}
 
     public record TagEntry(String name, String color) {}
+
+    public record GroupEntry(String name, String note, String color) {}
 }

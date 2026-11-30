@@ -36,6 +36,7 @@ import com.fnts.export.ExportDtos.PresetEntry;
 import com.fnts.export.ExportDtos.PresetLineEntry;
 import com.fnts.export.ExportDtos.Profile;
 import com.fnts.export.ExportDtos.TagEntry;
+import com.fnts.export.ExportDtos.GroupEntry;
 import com.fnts.export.ExportDtos.TaskEntry;
 import com.fnts.export.ExportDtos.TimerRunEntry;
 import com.fnts.habit.Habit;
@@ -44,6 +45,7 @@ import com.fnts.plan.PlanBlock;
 import com.fnts.plan.PlanBlockRepository;
 import com.fnts.plan.PlanPresetRepository;
 import com.fnts.task.Task;
+import com.fnts.task.TaskGroupRepository;
 import com.fnts.task.TaskRepository;
 import com.fnts.task.TaskTag;
 import com.fnts.task.TaskTagRepository;
@@ -70,12 +72,14 @@ public class ExportService {
     private final PlanPresetRepository presets;
     private final TaskRepository tasks;
     private final TaskTagRepository tags;
+    private final TaskGroupRepository groups;
     private final ObjectMapper objectMapper;
 
     public ExportService(UserRepository users, HabitRepository habits, HabitLogRepository logs,
                          HabitTimerRunRepository timerRuns, PlanBlockRepository planBlocks,
                          PlanPresetRepository presets, TaskRepository tasks,
-                         TaskTagRepository tags, ObjectMapper objectMapper) {
+                         TaskTagRepository tags, TaskGroupRepository groups,
+                         ObjectMapper objectMapper) {
         this.users = users;
         this.habits = habits;
         this.logs = logs;
@@ -83,6 +87,7 @@ public class ExportService {
         this.planBlocks = planBlocks;
         this.presets = presets;
         this.tasks = tasks;
+        this.groups = groups;
         this.tags = tags;
         this.objectMapper = objectMapper;
     }
@@ -127,11 +132,16 @@ public class ExportService {
         List<TaskEntry> taskEntries = tasks.findByUserIdOrderByIdAsc(userId).stream()
                 .map(t -> new TaskEntry(t.getId(), t.getTitle(), t.getDueDate(), t.isDone(),
                         t.getDoneAt(), t.getCreatedAt(),
-                        t.getTags().stream().map(TaskTag::getName).sorted().toList()))
+                        t.getTags().stream().map(TaskTag::getName).sorted().toList(),
+                        t.getGroup() == null ? null : t.getGroup().getName()))
                 .toList();
 
         List<TagEntry> tagEntries = tags.findByUserIdOrderByIdAsc(userId).stream()
                 .map(t -> new TagEntry(t.getName(), t.getColor()))
+                .toList();
+
+        List<GroupEntry> groupEntries = groups.findByUserIdOrderByIdAsc(userId).stream()
+                .map(g -> new GroupEntry(g.getName(), g.getNote(), g.getColor()))
                 .toList();
 
         Profile profile = new Profile(user.getUsername(), user.getEmail(), user.getCreatedAt(),
@@ -140,7 +150,8 @@ public class ExportService {
                 user.isPlannerEnabled(), user.isTasksEnabled());
 
         return new Export(ExportDtos.FORMAT, Instant.now(), profile, habitEntries, checkins,
-                runs, plan, presetEntries, taskEntries, tagEntries);
+                runs, plan, presetEntries, taskEntries, tagEntries,
+                groupEntries);
     }
 
     /**
@@ -325,11 +336,12 @@ public class ExportService {
 
     private static String tasksCsv(Export data, ZoneId zone) {
         Csv csv = new Csv("id", "title", "due_date", "done", "done_at_local",
-                "created_at_local", "tags");
+                "created_at_local", "tags", "group");
         for (TaskEntry t : data.tasks()) {
             csv.row(t.id(), PlainText.of(t.title()), t.dueDate(), t.done(), local(t.doneAt(), zone),
                     local(t.createdAt(), zone),
-                    String.join("; ", t.tags().stream().map(PlainText::of).toList()));
+                    String.join("; ", t.tags().stream().map(PlainText::of).toList()),
+                    t.group() == null ? null : PlainText.of(t.group()));
         }
         return csv.toString();
     }
@@ -339,8 +351,8 @@ public class ExportService {
                 fromNowToSuccess — your data, exported %s (UTC)
 
                 export.json     Everything in one file: profile, habits, every check-in,
-                                timer runs, daily plan, presets, tasks and tags. Times
-                                are UTC; texts keep their formatting marks
+                                timer runs, daily plan, presets, tasks, tags and groups.
+                                Times are UTC; texts keep their formatting marks
                                 (**bold**, _italic_, ~~struck~~, ++underlined++, {red:…}).
                 habits.csv      One line per habit: settings, current state and a tally
                                 of all its answers (done, missed, frozen, done rate…).
@@ -351,7 +363,7 @@ public class ExportService {
                                 each day of the week (0 to 1), plus all habits together.
                 timer_runs.csv  Each finished run of a timer habit and how long it lasted.
                 plan.csv        Every line of your daily plan, day by day.
-                tasks.csv       Every task, done or not, with its tags.
+                tasks.csv       Every task, done or not, with its tags and group.
 
                 The CSV files hold plain text and times in your timezone (%s);
                 they open in any spreadsheet app.
