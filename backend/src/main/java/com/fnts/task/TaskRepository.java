@@ -19,6 +19,9 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     /** Every task, done or not, in the order they were written down. */
     List<Task> findByUserIdOrderByIdAsc(Long userId);
 
+    /** Every task in one group, done or not. */
+    List<Task> findByUserIdAndGroupId(Long userId, Long groupId);
+
     Optional<Task> findByIdAndUserId(Long id, Long userId);
 
     long countByUserIdAndDoneFalse(Long userId);
