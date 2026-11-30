@@ -127,6 +127,9 @@ self.addEventListener("fetch", (event) => {
   // and keeping a token on disk would undo the in-memory-only token design.
   if (url.pathname.startsWith("/api/auth/")) return;
 
+  // A full data export is a one-off download: never keep a copy on the device.
+  if (url.pathname.startsWith("/api/users/me/export")) return;
+
   // Next prefetches every visible <Link> as an RSC payload whose ?_rsc= hash
   // changes with router state, so caching them grows without bound for no gain:
   // when one fails, Next falls back to a full navigation, which we do cache.
