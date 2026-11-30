@@ -26,6 +26,14 @@ public interface HabitLogRepository extends JpaRepository<HabitLog, Long> {
             """)
     List<HabitLog> findRecentForUser(Long userId, LocalDate from);
 
+    /** Every answer the user ever gave, oldest first — for the data export. */
+    @Query("""
+            SELECT log FROM HabitLog log
+            WHERE log.habit.user.id = :userId
+            ORDER BY log.logDate ASC, log.id ASC
+            """)
+    List<HabitLog> findAllForUser(Long userId);
+
     @Query("""
             SELECT COUNT(log) FROM HabitLog log
             WHERE log.habit.user.id = :userId AND log.frozen = true
