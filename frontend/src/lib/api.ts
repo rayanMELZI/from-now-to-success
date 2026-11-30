@@ -93,10 +93,14 @@ async function runRefresh(): Promise<UserInfo | null> {
   return data.user;
 }
 
-export async function api<T>(
+/**
+ * Sends a request with the access token, refreshing it once on a 401, and
+ * throws an ApiError (with the server's message) on any failed status.
+ */
+async function authorized(
   path: string,
   options: { method?: string; body?: unknown } = {},
-): Promise<T> {
+): Promise<Response> {
   const doFetch = () =>
     send(path, {
       method: options.method ?? "GET",
@@ -133,7 +137,14 @@ export async function api<T>(
     }
     throw new ApiError(res.status, message);
   }
+  return res;
+}
 
+export async function api<T>(
+  path: string,
+  options: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const res = await authorized(path, options);
   if (res.status === 204) return undefined as T;
   return res.json();
 }
