@@ -9,6 +9,7 @@ import {
   TAG_COLORS,
   type TagColor,
   type Task,
+  type TaskGroup,
   type TaskList,
   type TaskTag,
 } from "@/lib/types";
@@ -128,9 +129,14 @@ export function useTasks(enabled: boolean) {
     }
   }
 
-  const add = (title: string, dueDate: string | null, tagIds: number[] = []) =>
+  const add = (
+    title: string,
+    dueDate: string | null,
+    tagIds: number[] = [],
+    groupId: number | null = null,
+  ) =>
     attempt(() =>
-      api<Task>("/api/tasks", { method: "POST", body: { title, dueDate, tagIds } }),
+      api<Task>("/api/tasks", { method: "POST", body: { title, dueDate, tagIds, groupId } }),
     );
 
   const update = (id: number, title: string, dueDate: string | null, tagIds: number[]) =>
@@ -162,6 +168,49 @@ export function useTasks(enabled: boolean) {
       await reload();
     }
   }
+
+  /** Moves a task into a group (or out with null): shown at once, reloaded if refused. */
+  async function setGroup(task: Task, groupId: number | null) {
+    setError(null);
+    const move = (t: Task) => (t.id === task.id ? { ...t, groupId } : t);
+    setList(
+      (current) =>
+        current && { ...current, open: current.open.map(move), done: current.done.map(move) },
+    );
+    try {
+      await api<Task>(`/api/tasks/${task.id}/group`, { method: "PUT", body: { groupId } });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not move it");
+      await reload();
+    }
+  }
+
+  /** Resolves to the new group, so a picker can put the task in it straight away. */
+  async function addGroup(
+    name: string,
+    color: TagColor,
+    note: string | null = null,
+  ): Promise<TaskGroup | null> {
+    const made: { group: TaskGroup | null } = { group: null };
+    await attempt(async () => {
+      made.group = await api<TaskGroup>("/api/tasks/groups", {
+        method: "POST",
+        body: { name, note, color },
+      });
+    });
+    return made.group;
+  }
+
+  const updateGroup = (id: number, name: string, note: string | null, color: TagColor) =>
+    attempt(() =>
+      api<TaskGroup>(`/api/tasks/groups/${id}`, { method: "PUT", body: { name, note, color } }),
+    );
+
+  /** Its tasks fall back to the plain list — or, with withTasks, its open ones go too. */
+  const removeGroup = (id: number, withTasks = false) =>
+    attempt(() =>
+      api(`/api/tasks/groups/${id}${withTasks ? "?tasks=true" : ""}`, { method: "DELETE" }),
+    );
 
   /** Resolves to the new tag, so a picker can select it straight away. */
   async function addTag(name: string, color: TagColor): Promise<TaskTag | null> {
@@ -226,6 +275,10 @@ export function useTasks(enabled: boolean) {
     addTag,
     updateTag,
     removeTag,
+    setGroup,
+    addGroup,
+    updateGroup,
+    removeGroup,
   };
 }
 
