@@ -16,6 +16,9 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     /** The latest finished tasks, most recently ticked first. */
     List<Task> findTop50ByUserIdAndDoneTrueOrderByDoneAtDesc(Long userId);
 
+    /** Every task, done or not, in the order they were written down. */
+    List<Task> findByUserIdOrderByIdAsc(Long userId);
+
     Optional<Task> findByIdAndUserId(Long id, Long userId);
 
     long countByUserIdAndDoneFalse(Long userId);

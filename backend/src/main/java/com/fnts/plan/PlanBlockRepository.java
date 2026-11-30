@@ -15,6 +15,9 @@ public interface PlanBlockRepository extends JpaRepository<PlanBlock, Long> {
     /** A day's plan, in the order it happens; id breaks ties on equal times. */
     List<PlanBlock> findByUserIdAndPlanDateOrderByEndMinuteAscIdAsc(Long userId, LocalDate planDate);
 
+    /** Every planned line, day by day — for the data export. */
+    List<PlanBlock> findByUserIdOrderByPlanDateAscEndMinuteAscIdAsc(Long userId);
+
     Optional<PlanBlock> findByIdAndUserId(Long id, Long userId);
 
     long countByUserIdAndPlanDate(Long userId, LocalDate planDate);

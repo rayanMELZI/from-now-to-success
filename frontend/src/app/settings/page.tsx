@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, download } from "@/lib/api";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { useOnboarding } from "@/lib/onboarding";
-import { BookOpen, CircleCheckBig, ClipboardList, LogOut, MapPin, Monitor, Moon, Sun } from "lucide-react";
+import { BookOpen, CircleCheckBig, ClipboardList, Download, LogOut, MapPin, Monitor, Moon, Sun } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/ui/Page";
 import { Segmented } from "@/components/ui/Segmented";
 import {
@@ -35,6 +35,7 @@ function SettingsPage() {
   const [plannerBusy, setPlannerBusy] = useState(false);
   const tasksOn = user?.tasksEnabled ?? false;
   const [tasksBusy, setTasksBusy] = useState(false);
+  const [exporting, setExporting] = useState<"zip" | "json" | null>(null);
 
   useEffect(() => {
     // Also re-saves the browser subscription to the backend (self-healing).
@@ -92,6 +93,18 @@ function SettingsPage() {
       setError(err instanceof Error ? err.message : "Could not save that");
     } finally {
       setTasksBusy(false);
+    }
+  }
+
+  async function exportData(format: "zip" | "json") {
+    setExporting(format);
+    setError(null);
+    try {
+      await download(`/api/users/me/export?format=${format}`, `fromNowToSuccess-export.${format}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The export failed");
+    } finally {
+      setExporting(null);
     }
   }
 
@@ -387,6 +400,33 @@ function SettingsPage() {
             )}
           </div>
         )}
+      </section>
+
+      <section className="card mt-4 space-y-3 p-5">
+        <h2 className="font-medium">Your data</h2>
+        <p className="text-sm text-ink-soft">
+          Download everything you&apos;ve put in: habits, every check-in and the reasons
+          you gave for a miss, timer runs, your daily plans, presets and tasks. The ZIP
+          holds spreadsheet-ready CSV files — including how often each habit gets done on
+          each day of the week — plus the full JSON.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => exportData("zip")}
+            disabled={exporting !== null}
+            className="btn btn-primary"
+          >
+            <Download size={15} />
+            {exporting === "zip" ? "Preparing…" : "Download my data (ZIP)"}
+          </button>
+          <button
+            onClick={() => exportData("json")}
+            disabled={exporting !== null}
+            className="btn btn-ghost"
+          >
+            {exporting === "json" ? "Preparing…" : "JSON only"}
+          </button>
+        </div>
       </section>
 
       <section className="card mt-4 space-y-3 p-5">

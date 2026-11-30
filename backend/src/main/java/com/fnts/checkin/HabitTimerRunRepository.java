@@ -9,4 +9,7 @@ public interface HabitTimerRunRepository extends JpaRepository<HabitTimerRun, Lo
 
     /** Most recent runs first — the habit's relapse history. */
     List<HabitTimerRun> findByHabitIdOrderByEndedAtDesc(Long habitId, Limit limit);
+
+    /** Every finished run of every timer habit the user has, oldest first. */
+    List<HabitTimerRun> findByHabitUserIdOrderByStartedAtAscIdAsc(Long userId);
 }
