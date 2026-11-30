@@ -1692,6 +1692,7 @@ function TasksPanel({
                   task={task}
                   today={list.today}
                   dimmed={planned}
+                  group={list.groups.find((g) => g.id === task.groupId) ?? null}
                   onToggle={() => toggleDone(task)}
                 >
                   {canPlan && (

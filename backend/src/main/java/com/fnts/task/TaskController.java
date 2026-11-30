@@ -9,11 +9,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fnts.auth.CurrentUser;
 import com.fnts.task.TaskDtos.DoneRequest;
+import com.fnts.task.TaskDtos.GroupMoveRequest;
+import com.fnts.task.TaskDtos.GroupRequest;
+import com.fnts.task.TaskDtos.GroupResponse;
 import com.fnts.task.TaskDtos.TagRequest;
 import com.fnts.task.TaskDtos.TagResponse;
 import com.fnts.task.TaskDtos.TaskListResponse;
@@ -56,6 +60,35 @@ public class TaskController {
                                 @PathVariable Long id,
                                 @Valid @RequestBody DoneRequest request) {
         return taskService.setDone(user.id(), id, request.done());
+    }
+
+    @PutMapping("/{id}/group")
+    public TaskResponse setGroup(@AuthenticationPrincipal CurrentUser user,
+                                 @PathVariable Long id,
+                                 @RequestBody GroupMoveRequest request) {
+        return taskService.setGroup(user.id(), id, request.groupId());
+    }
+
+    @PostMapping("/groups")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GroupResponse addGroup(@AuthenticationPrincipal CurrentUser user,
+                                  @Valid @RequestBody GroupRequest request) {
+        return taskService.addGroup(user.id(), request);
+    }
+
+    @PutMapping("/groups/{id}")
+    public GroupResponse updateGroup(@AuthenticationPrincipal CurrentUser user,
+                                     @PathVariable Long id,
+                                     @Valid @RequestBody GroupRequest request) {
+        return taskService.updateGroup(user.id(), id, request);
+    }
+
+    /** Its tasks stay, out of any group — or, with {@code tasks=true}, its open ones go too. */
+    @DeleteMapping("/groups/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGroup(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id,
+                            @RequestParam(name = "tasks", defaultValue = "false") boolean withTasks) {
+        taskService.deleteGroup(user.id(), id, withTasks);
     }
 
     @PostMapping("/tags")

@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, Check, Plus, Tag, X } from "lucide-react";
+import { CalendarDays, Check, Folder, FolderInput, Plus, Tag, X } from "lucide-react";
 import { api } from "@/lib/api";
 import {
+  MAX_GROUP_NAME,
+  MAX_GROUPS,
   MAX_TAGS,
   MAX_TAGS_PER_TASK,
   TAG_COLORS,
   type TagColor,
   type Task,
+  type TaskGroup,
   type TaskList,
   type TaskTag,
 } from "@/lib/types";
@@ -53,42 +56,59 @@ export function dueLabel(due: string, today: string): { text: string; late: bool
 
 /**
  * Each palette name spelled out in full so Tailwind sees the classes:
- * a soft chip for the label, a solid dot for swatches and filters.
+ * a soft chip for the label, a solid dot for swatches and filters, and a
+ * plain text colour for a group's folder mark.
  */
-export const TAG_STYLES: Record<TagColor, { chip: string; dot: string }> = {
+export const TAG_STYLES: Record<TagColor, { chip: string; dot: string; text: string }> = {
   gray: {
     chip: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
     dot: "bg-stone-400",
+    text: "text-stone-500",
   },
-  red: { chip: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300", dot: "bg-red-500" },
+  red: {
+    chip: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300",
+    dot: "bg-red-500",
+    text: "text-red-500",
+  },
   orange: {
     chip: "bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300",
     dot: "bg-orange-500",
+    text: "text-orange-500",
   },
   amber: {
     chip: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
     dot: "bg-amber-400",
+    text: "text-amber-500",
   },
   green: {
     chip: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
     dot: "bg-emerald-500",
+    text: "text-emerald-500",
   },
   teal: {
     chip: "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300",
     dot: "bg-teal-500",
+    text: "text-teal-500",
   },
-  sky: { chip: "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300", dot: "bg-sky-500" },
+  sky: {
+    chip: "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+    dot: "bg-sky-500",
+    text: "text-sky-500",
+  },
   indigo: {
     chip: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
     dot: "bg-indigo-500",
+    text: "text-indigo-500",
   },
   violet: {
     chip: "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
     dot: "bg-violet-500",
+    text: "text-violet-500",
   },
   pink: {
     chip: "bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300",
     dot: "bg-pink-500",
+    text: "text-pink-500",
   },
 };
 
@@ -128,9 +148,14 @@ export function useTasks(enabled: boolean) {
     }
   }
 
-  const add = (title: string, dueDate: string | null, tagIds: number[] = []) =>
+  const add = (
+    title: string,
+    dueDate: string | null,
+    tagIds: number[] = [],
+    groupId: number | null = null,
+  ) =>
     attempt(() =>
-      api<Task>("/api/tasks", { method: "POST", body: { title, dueDate, tagIds } }),
+      api<Task>("/api/tasks", { method: "POST", body: { title, dueDate, tagIds, groupId } }),
     );
 
   const update = (id: number, title: string, dueDate: string | null, tagIds: number[]) =>
@@ -162,6 +187,49 @@ export function useTasks(enabled: boolean) {
       await reload();
     }
   }
+
+  /** Moves a task into a group (or out with null): shown at once, reloaded if refused. */
+  async function setGroup(task: Task, groupId: number | null) {
+    setError(null);
+    const move = (t: Task) => (t.id === task.id ? { ...t, groupId } : t);
+    setList(
+      (current) =>
+        current && { ...current, open: current.open.map(move), done: current.done.map(move) },
+    );
+    try {
+      await api<Task>(`/api/tasks/${task.id}/group`, { method: "PUT", body: { groupId } });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not move it");
+      await reload();
+    }
+  }
+
+  /** Resolves to the new group, so a picker can put the task in it straight away. */
+  async function addGroup(
+    name: string,
+    color: TagColor,
+    note: string | null = null,
+  ): Promise<TaskGroup | null> {
+    const made: { group: TaskGroup | null } = { group: null };
+    await attempt(async () => {
+      made.group = await api<TaskGroup>("/api/tasks/groups", {
+        method: "POST",
+        body: { name, note, color },
+      });
+    });
+    return made.group;
+  }
+
+  const updateGroup = (id: number, name: string, note: string | null, color: TagColor) =>
+    attempt(() =>
+      api<TaskGroup>(`/api/tasks/groups/${id}`, { method: "PUT", body: { name, note, color } }),
+    );
+
+  /** Its tasks fall back to the plain list — or, with withTasks, its open ones go too. */
+  const removeGroup = (id: number, withTasks = false) =>
+    attempt(() =>
+      api(`/api/tasks/groups/${id}${withTasks ? "?tasks=true" : ""}`, { method: "DELETE" }),
+    );
 
   /** Resolves to the new tag, so a picker can select it straight away. */
   async function addTag(name: string, color: TagColor): Promise<TaskTag | null> {
@@ -226,6 +294,10 @@ export function useTasks(enabled: boolean) {
     addTag,
     updateTag,
     removeTag,
+    setGroup,
+    addGroup,
+    updateGroup,
+    removeGroup,
   };
 }
 
@@ -234,13 +306,26 @@ export function TaskQuickAdd({
   onAdd,
   tags,
   onCreateTag,
+  groups,
+  onCreateGroup,
+  placeholder = "Something to get done…",
   compact = false,
   autoFocus = false,
 }: {
-  onAdd: (title: string, dueDate: string | null, tagIds: number[]) => Promise<boolean>;
+  onAdd: (
+    title: string,
+    dueDate: string | null,
+    tagIds: number[],
+    groupId: number | null,
+  ) => Promise<boolean>;
   /** With both of these the tags button appears (never in compact mode). */
   tags?: TaskTag[];
   onCreateTag?: (name: string, color: TagColor) => Promise<TaskTag | null>;
+  /** With both of these the group button appears (never in compact mode). */
+  groups?: TaskGroup[];
+  onCreateGroup?: (name: string, color: TagColor) => Promise<TaskGroup | null>;
+  /** Hint shown in the empty field. */
+  placeholder?: string;
   /** The plan's side panel: no date field, just the title. */
   compact?: boolean;
   autoFocus?: boolean;
@@ -248,8 +333,12 @@ export function TaskQuickAdd({
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [tagIds, setTagIds] = useState<number[]>([]);
+  const [groupId, setGroupId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const withTags = !compact && tags !== undefined && onCreateTag !== undefined;
+  const withGroups = !compact && groups !== undefined && onCreateGroup !== undefined;
+  // A group deleted meanwhile simply falls away.
+  const group = groups?.find((g) => g.id === groupId) ?? null;
 
   async function submit() {
     const trimmed = title.trim();
@@ -260,8 +349,10 @@ export function TaskQuickAdd({
       trimmed,
       dueDate || null,
       tagIds.filter((id) => tags?.some((t) => t.id === id)),
+      group?.id ?? null,
     );
     setBusy(false);
+    // The group stays chosen: tasks about one problem tend to come in a row.
     if (ok) {
       setTitle("");
       setDueDate("");
@@ -279,7 +370,7 @@ export function TaskQuickAdd({
           autoFocus={autoFocus}
           onChange={setTitle}
           onEnter={() => void submit()}
-          placeholder="Something to get done…"
+          placeholder={placeholder}
           ariaLabel="New task"
         />
         {!compact && (
@@ -301,6 +392,15 @@ export function TaskQuickAdd({
             label="Tag it"
           />
         )}
+        {withGroups && (
+          <GroupMenuButton
+            groups={groups}
+            selected={group?.id ?? null}
+            onChange={setGroupId}
+            onCreate={onCreateGroup}
+            label="Put it in a group"
+          />
+        )}
         <button
           onClick={() => void submit()}
           disabled={busy || !titleIsValid(title)}
@@ -311,9 +411,23 @@ export function TaskQuickAdd({
           {!compact && <span className="hidden sm:inline">Add</span>}
         </button>
       </div>
-      {withTags && tagIds.length > 0 && (
-        <div className="mt-2">
-          <ChosenTags tags={tags} selected={tagIds} onChange={setTagIds} />
+      {((withTags && tagIds.length > 0) || group) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {group && (
+            <span className="inline-flex max-w-52 items-center gap-1 rounded-md border border-line py-0.5 pl-1.5 pr-1 text-xs font-medium text-ink-soft">
+              <GroupDot group={group} />
+              <span className="truncate">{group.name}</span>
+              <button
+                type="button"
+                onClick={() => setGroupId(null)}
+                aria-label={`Leave the ${group.name} group`}
+                className="rounded p-0.5 opacity-70 hover:opacity-100"
+              >
+                <X size={11} strokeWidth={3} />
+              </button>
+            </span>
+          )}
+          {withTags && <ChosenTags tags={tags} selected={tagIds} onChange={setTagIds} />}
         </div>
       )}
     </div>
@@ -370,11 +484,14 @@ export function TaskRow({
   today,
   onToggle,
   dimmed = false,
+  group = null,
   children,
 }: {
   task: Task;
   today: string;
   onToggle: () => void;
+  /** Its group, shown as a label — left out where the list is already grouped. */
+  group?: TaskGroup | null;
   /** Drawn back without being disabled — e.g. already on today's plan. */
   dimmed?: boolean;
   children?: ReactNode;
@@ -390,9 +507,10 @@ export function TaskRow({
         >
           <RichText source={task.title} />
         </div>
-        {(task.tags.length > 0 || (task.dueDate && !task.done)) && (
+        {(task.tags.length > 0 || group || (task.dueDate && !task.done)) && (
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             {task.dueDate && !task.done && <DueChip due={task.dueDate} today={today} />}
+            {group && <GroupChip group={group} />}
             {task.tags.map((tag) => (
               <TagChip key={tag.id} tag={tag} />
             ))}
@@ -663,6 +781,209 @@ export function ChosenTags({
           </button>
         </span>
       ))}
+    </div>
+  );
+}
+
+/** A group's colour as a small folder mark. */
+export function GroupDot({ group, size = 12 }: { group: TaskGroup; size?: number }) {
+  return (
+    <Folder
+      size={size}
+      aria-hidden
+      className={`shrink-0 ${TAG_STYLES[group.color].text}`}
+      fill="currentColor"
+      fillOpacity={0.25}
+    />
+  );
+}
+
+/** The group a task sits in, as a quiet label: a folder mark and the name. */
+export function GroupChip({ group, className = "" }: { group: TaskGroup; className?: string }) {
+  return (
+    <span
+      className={`inline-flex max-w-48 items-center gap-1 text-[11px] font-medium text-ink-soft ${className}`}
+      title={`In the ${group.name} group`}
+    >
+      <GroupDot group={group} size={11} />
+      <span className="truncate">{group.name}</span>
+    </span>
+  );
+}
+
+/**
+ * The groups to choose from, one at most: "No group" first, then each
+ * group. Typing filters the list; Enter picks the match, or makes the group.
+ */
+function GroupMenu({
+  groups,
+  selected,
+  onPick,
+  onCreate,
+  onClose,
+}: {
+  groups: TaskGroup[];
+  selected: number | null;
+  onPick: (id: number | null) => void;
+  onCreate: (name: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const q = query.trim().toLowerCase();
+  const shown = q ? groups.filter((g) => g.name.toLowerCase().includes(q)) : groups;
+  const exact = groups.find((g) => g.name.toLowerCase() === q);
+  const canCreate = q.length > 0 && !exact && groups.length < MAX_GROUPS;
+
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [onClose]);
+
+  async function create() {
+    if (!canCreate || busy) return;
+    setBusy(true);
+    await onCreate(query.trim());
+    setBusy(false);
+  }
+
+  const option = (id: number | null, content: ReactNode) => (
+    <li key={id ?? "none"}>
+      <button
+        type="button"
+        role="option"
+        aria-selected={selected === id}
+        onClick={() => onPick(id)}
+        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-sunken"
+      >
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+          {selected === id && <Check size={13} strokeWidth={3} />}
+        </span>
+        {content}
+      </button>
+    </li>
+  );
+
+  return (
+    <div
+      ref={ref}
+      className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-lg"
+    >
+      <input
+        value={query}
+        maxLength={MAX_GROUP_NAME}
+        autoFocus
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            if (exact) onPick(exact.id);
+            else void create();
+          }
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        placeholder={groups.length > 0 ? "Find or make a group…" : "Name your first group…"}
+        aria-label="Find or make a group"
+        className="field h-9 text-sm"
+      />
+      <ul className="mt-1 max-h-56 overflow-y-auto" role="listbox">
+        {!q && option(null, <span className="text-ink-soft">No group</span>)}
+        {shown.map((group) =>
+          option(
+            group.id,
+            <>
+              <GroupDot group={group} size={13} />
+              <span className="min-w-0 flex-1 truncate">{group.name}</span>
+            </>,
+          ),
+        )}
+      </ul>
+      {canCreate && (
+        <button
+          type="button"
+          onClick={() => void create()}
+          disabled={busy}
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-ink-soft hover:bg-surface-sunken"
+        >
+          <Plus size={14} className="shrink-0" />
+          <span className="min-w-0 truncate">
+            New group <span className="font-medium text-ink">“{query.trim()}”</span>
+          </span>
+        </button>
+      )}
+      {q && shown.length === 0 && !canCreate && (
+        <p className="px-2 py-1.5 text-xs text-ink-faint">
+          {groups.length >= MAX_GROUPS ? `${MAX_GROUPS} groups at most.` : "No group by that name."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A button that opens the group list. The pick is handed straight to
+ * onChange, so on a saved task it moves at once — no form to submit.
+ */
+export function GroupMenuButton({
+  groups,
+  selected,
+  onChange,
+  onCreate,
+  label = "Group",
+  className = "btn btn-ghost shrink-0 px-2.5",
+}: {
+  groups: TaskGroup[];
+  selected: number | null;
+  onChange: (id: number | null) => void;
+  onCreate: (name: string, color: TagColor) => Promise<TaskGroup | null>;
+  label?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+
+  function pick(id: number | null) {
+    setOpen(false);
+    if (id !== selected) onChange(id);
+  }
+
+  async function create(name: string) {
+    const used = new Set(groups.map((g) => g.color));
+    const color = TAG_COLORS.find((c) => c !== "gray" && !used.has(c)) ?? "gray";
+    const group = await onCreate(name, color);
+    if (group) pick(group.id);
+  }
+
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-label={label}
+        title={label}
+        className={className}
+      >
+        <FolderInput size={15} />
+      </button>
+      {open && (
+        <GroupMenu
+          groups={groups}
+          selected={selected}
+          onPick={pick}
+          onCreate={create}
+          onClose={close}
+        />
+      )}
     </div>
   );
 }

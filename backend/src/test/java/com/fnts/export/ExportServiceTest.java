@@ -64,7 +64,7 @@ class ExportServiceTest {
                 checkin(MONDAY.plusWeeks(1), "MISSED"),
                 checkin(MONDAY.plusDays(1), "DONE"));
         Export data = new Export(ExportDtos.FORMAT, Instant.now(), null, List.of(run), checkins,
-                List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String[] lines = ExportService.weekdaysCsv(data).split("\r\n");
         assertEquals("habit_id,habit,mon_done_rate,tue_done_rate,wed_done_rate,thu_done_rate,"

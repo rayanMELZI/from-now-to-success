@@ -18,6 +18,9 @@ public class TaskDtos {
     public static final int MAX_TAGS = 30;
     public static final int MAX_TAGS_PER_TASK = 5;
 
+    /** Groups a user can keep at once. */
+    public static final int MAX_GROUPS = 50;
+
     /** The palette a tag picks from; the client maps each name to its shades. */
     public static final String TAG_COLORS =
             "gray|red|orange|amber|green|teal|sky|indigo|violet|pink";
@@ -27,7 +30,24 @@ public class TaskDtos {
             /** The day it should be done by; null for no deadline. */
             LocalDate dueDate,
             /** Its tags; null leaves them as they are (none for a new task). */
-            @Size(max = MAX_TAGS_PER_TASK) List<@NotNull Long> tagIds) {}
+            @Size(max = MAX_TAGS_PER_TASK) List<@NotNull Long> tagIds,
+            /**
+             * The group a new task goes straight into; null for none. Only read
+             * when adding — editing leaves the group alone, moving a task is
+             * {@link GroupMoveRequest}'s job, so older clients never drop it.
+             */
+            Long groupId) {}
+
+    public record GroupRequest(
+            @NotBlank @Size(max = 60) String name,
+            /** What the problem is about; blank or null for nothing. */
+            @Size(max = 500) String note,
+            @NotNull @Pattern(regexp = TAG_COLORS, message = "Unknown group colour") String color) {}
+
+    public record GroupResponse(Long id, String name, String note, String color) {}
+
+    /** Puts a task in a group, or takes it out of any with null. */
+    public record GroupMoveRequest(Long groupId) {}
 
     public record TagRequest(
             @NotBlank @Size(max = 24) String name,
@@ -42,6 +62,8 @@ public class TaskDtos {
             String title,
             LocalDate dueDate,
             boolean done,
+            /** The group it sits in; null for none. */
+            Long groupId,
             /** In the order the tags were made, so chips never shuffle. */
             List<TagResponse> tags) {}
 
@@ -53,18 +75,25 @@ public class TaskDtos {
             /** Recently finished, most recent first. */
             List<TaskResponse> done,
             /** Every tag the user has, oldest first. */
-            List<TagResponse> tags) {}
+            List<TagResponse> tags,
+            /** Every group the user has, oldest first. */
+            List<GroupResponse> groups) {}
 
     public static TaskResponse toResponse(Task task) {
         List<TagResponse> tags = task.getTags().stream()
                 .sorted(Comparator.comparing(TaskTag::getId))
                 .map(TaskDtos::toResponse)
                 .toList();
-        return new TaskResponse(task.getId(), task.getTitle(), task.getDueDate(), task.isDone(), tags);
+        return new TaskResponse(task.getId(), task.getTitle(), task.getDueDate(), task.isDone(),
+                task.getGroup() == null ? null : task.getGroup().getId(), tags);
     }
 
     public static TagResponse toResponse(TaskTag tag) {
         return new TagResponse(tag.getId(), tag.getName(), tag.getColor());
+    }
+
+    public static GroupResponse toResponse(TaskGroup group) {
+        return new GroupResponse(group.getId(), group.getName(), group.getNote(), group.getColor());
     }
 
     private TaskDtos() {}
