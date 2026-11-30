@@ -281,9 +281,26 @@ export type TagColor = (typeof TAG_COLORS)[number];
 export const MAX_TAGS = 30;
 export const MAX_TAGS_PER_TASK = 5;
 
+/** Groups a user can keep, and the longest name and note one can have. */
+export const MAX_GROUPS = 50;
+export const MAX_GROUP_NAME = 60;
+export const MAX_GROUP_NOTE = 500;
+
 export interface TaskTag {
   id: number;
   name: string;
+  color: TagColor;
+}
+
+/**
+ * A named bundle of tasks about one problem ("move flat"). Unlike tags, a
+ * task sits in one group at most.
+ */
+export interface TaskGroup {
+  id: number;
+  name: string;
+  /** What the problem is about; null when there is no note. */
+  note: string | null;
   color: TagColor;
 }
 
@@ -293,6 +310,8 @@ export interface Task {
   /** "2026-10-30": the day it should be done by, or null for no deadline. */
   dueDate: string | null;
   done: boolean;
+  /** The group it sits in, or null. */
+  groupId: number | null;
   /** In the order the tags were made. */
   tags: TaskTag[];
 }
@@ -306,6 +325,8 @@ export interface TaskList {
   done: Task[];
   /** Every tag the user has, oldest first. */
   tags: TaskTag[];
+  /** Every group the user has, oldest first. */
+  groups: TaskGroup[];
 }
 
 /** Wording flips for QUIT habits: success = avoiding it. */
