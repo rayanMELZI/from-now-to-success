@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CalendarDays, Check, Folder, FolderInput, Plus, Tag, X } from "lucide-react";
 import { api } from "@/lib/api";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@/lib/types";
 import { plainText } from "@/lib/richText";
 import { RichField, RichText } from "@/components/ui/RichText";
+import { Popover } from "@/components/ui/Popover";
 
 /** The longest a stored title may be, formatting marks included (as on the server). */
 export const MAX_TASK_TITLE = 120;
@@ -580,30 +581,22 @@ function TagMenu({
   onToggle,
   onCreate,
   onClose,
+  anchor,
 }: {
   tags: TaskTag[];
   selected: number[];
   onToggle: (id: number) => void;
   onCreate: (name: string) => Promise<void>;
   onClose: () => void;
+  anchor: RefObject<HTMLElement | null>;
 }) {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   const q = query.trim().toLowerCase();
   const shown = q ? tags.filter((t) => t.name.toLowerCase().includes(q)) : tags;
   const exact = tags.find((t) => t.name.toLowerCase() === q);
   const full = selected.length >= MAX_TAGS_PER_TASK;
   const canCreate = q.length > 0 && !exact && tags.length < MAX_TAGS && !full;
-
-  // Clicks anywhere else close it, like any menu.
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [onClose]);
 
   async function create() {
     if (!canCreate || busy) return;
@@ -614,10 +607,7 @@ function TagMenu({
   }
 
   return (
-    <div
-      ref={ref}
-      className="absolute right-0 top-full z-30 mt-1 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-lg"
-    >
+    <Popover anchor={anchor} onClose={onClose} className="w-60">
       <input
         value={query}
         maxLength={24}
@@ -691,7 +681,7 @@ function TagMenu({
           {MAX_TAGS_PER_TASK} tags at most per task.
         </p>
       )}
-    </div>
+    </Popover>
   );
 }
 
@@ -716,6 +706,7 @@ export function TagMenuButton({
 }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const button = useRef<HTMLButtonElement>(null);
 
   const toggle = (id: number) =>
     onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
@@ -728,6 +719,7 @@ export function TagMenuButton({
   return (
     <div className="relative shrink-0">
       <button
+        ref={button}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -745,6 +737,7 @@ export function TagMenuButton({
           onToggle={toggle}
           onCreate={create}
           onClose={close}
+          anchor={button}
         />
       )}
     </div>
@@ -821,28 +814,21 @@ function GroupMenu({
   onPick,
   onCreate,
   onClose,
+  anchor,
 }: {
   groups: TaskGroup[];
   selected: number | null;
   onPick: (id: number | null) => void;
   onCreate: (name: string) => Promise<void>;
   onClose: () => void;
+  anchor: RefObject<HTMLElement | null>;
 }) {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   const q = query.trim().toLowerCase();
   const shown = q ? groups.filter((g) => g.name.toLowerCase().includes(q)) : groups;
   const exact = groups.find((g) => g.name.toLowerCase() === q);
   const canCreate = q.length > 0 && !exact && groups.length < MAX_GROUPS;
-
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [onClose]);
 
   async function create() {
     if (!canCreate || busy) return;
@@ -869,10 +855,7 @@ function GroupMenu({
   );
 
   return (
-    <div
-      ref={ref}
-      className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-lg"
-    >
+    <Popover anchor={anchor} onClose={onClose} className="w-64">
       <input
         value={query}
         maxLength={MAX_GROUP_NAME}
@@ -924,7 +907,7 @@ function GroupMenu({
           {groups.length >= MAX_GROUPS ? `${MAX_GROUPS} groups at most.` : "No group by that name."}
         </p>
       )}
-    </div>
+    </Popover>
   );
 }
 
@@ -949,6 +932,7 @@ export function GroupMenuButton({
 }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const button = useRef<HTMLButtonElement>(null);
 
   function pick(id: number | null) {
     setOpen(false);
@@ -965,6 +949,7 @@ export function GroupMenuButton({
   return (
     <div className="relative shrink-0">
       <button
+        ref={button}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -982,6 +967,7 @@ export function GroupMenuButton({
           onPick={pick}
           onCreate={create}
           onClose={close}
+          anchor={button}
         />
       )}
     </div>
