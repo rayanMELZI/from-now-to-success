@@ -1,8 +1,13 @@
 package com.fnts.task;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +65,7 @@ public class TaskService {
                 .stream()
                 .map(TaskDtos::toResponse)
                 .toList();
-        List<GroupResponse> groups = groupRepository.findByUserIdOrderByIdAsc(userId)
+        List<GroupResponse> groups = groupRepository.findByUserIdOrderBySortOrderAscIdAsc(userId)
                 .stream()
                 .map(TaskDtos::toResponse)
                 .toList();
@@ -150,6 +155,10 @@ public class TaskService {
         TaskGroup group = new TaskGroup();
         group.setUser(user);
         applyGroup(userId, group, request);
+        // New groups land at the bottom of the user's order.
+        group.setSortOrder(groupRepository.findTopByUserIdOrderBySortOrderDesc(userId)
+                .map(last -> last.getSortOrder() + 1)
+                .orElse(1));
         return TaskDtos.toResponse(groupRepository.save(group));
     }
 
@@ -158,6 +167,43 @@ public class TaskService {
         TaskGroup group = getOwnedGroup(userId, groupId);
         applyGroup(userId, group, request);
         return TaskDtos.toResponse(group);
+    }
+
+    /**
+     * Puts groups in a new order. The ids may be only some of the user's
+     * groups (those a tag filter leaves on screen): they take over the slots
+     * that subset already held, so the others keep their exact place.
+     */
+    @Transactional
+    public List<GroupResponse> reorderGroups(Long userId, List<Long> groupIds) {
+        List<TaskGroup> all = groupRepository.findByUserIdOrderBySortOrderAscIdAsc(userId);
+        // Make positions dense and distinct first so slot swapping is well-defined.
+        for (int i = 0; i < all.size(); i++) {
+            all.get(i).setSortOrder(i + 1);
+        }
+        Map<Long, TaskGroup> byId = all.stream()
+                .collect(Collectors.toMap(TaskGroup::getId, group -> group));
+        List<TaskGroup> moved = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (Long groupId : groupIds) {
+            if (!seen.add(groupId)) {
+                throw ApiException.badRequest("Duplicate group in the new order");
+            }
+            TaskGroup group = byId.get(groupId);
+            if (group == null) {
+                throw ApiException.notFound("Group not found");
+            }
+            moved.add(group);
+        }
+        List<Integer> slots = moved.stream().map(TaskGroup::getSortOrder).sorted().toList();
+        for (int i = 0; i < moved.size(); i++) {
+            moved.get(i).setSortOrder(slots.get(i));
+        }
+        return all.stream()
+                .sorted(Comparator.comparingInt(TaskGroup::getSortOrder)
+                        .thenComparing(TaskGroup::getId))
+                .map(TaskDtos::toResponse)
+                .toList();
     }
 
     /**
