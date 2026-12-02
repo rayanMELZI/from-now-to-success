@@ -1,5 +1,7 @@
 package com.fnts.task;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fnts.auth.CurrentUser;
 import com.fnts.task.TaskDtos.DoneRequest;
 import com.fnts.task.TaskDtos.GroupMoveRequest;
+import com.fnts.task.TaskDtos.GroupOrderRequest;
 import com.fnts.task.TaskDtos.GroupRequest;
 import com.fnts.task.TaskDtos.GroupResponse;
 import com.fnts.task.TaskDtos.TagRequest;
@@ -74,6 +77,13 @@ public class TaskController {
     public GroupResponse addGroup(@AuthenticationPrincipal CurrentUser user,
                                   @Valid @RequestBody GroupRequest request) {
         return taskService.addGroup(user.id(), request);
+    }
+
+    /** Returns every group in its new order. */
+    @PutMapping("/groups/order")
+    public List<GroupResponse> reorderGroups(@AuthenticationPrincipal CurrentUser user,
+                                             @Valid @RequestBody GroupOrderRequest request) {
+        return taskService.reorderGroups(user.id(), request.groupIds());
     }
 
     @PutMapping("/groups/{id}")
