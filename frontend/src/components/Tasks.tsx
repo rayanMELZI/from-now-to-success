@@ -226,6 +226,34 @@ export function useTasks(enabled: boolean) {
       api<TaskGroup>(`/api/tasks/groups/${id}`, { method: "PUT", body: { name, note, color } }),
     );
 
+  /**
+   * Puts groups in a new order, top to bottom: shown at once, reloaded if
+   * refused. The ids may be only the groups on screen — the others keep
+   * their place, as the server does.
+   */
+  async function reorderGroups(groupIds: number[]) {
+    setError(null);
+    setList((current) => {
+      if (!current) return current;
+      const moved = new Set(groupIds);
+      const queue = groupIds
+        .map((id) => current.groups.find((g) => g.id === id))
+        .filter((g): g is TaskGroup => g !== undefined);
+      const groups = current.groups.map((g) => (moved.has(g.id) ? (queue.shift() ?? g) : g));
+      return { ...current, groups };
+    });
+    try {
+      const groups = await api<TaskGroup[]>("/api/tasks/groups/order", {
+        method: "PUT",
+        body: { groupIds },
+      });
+      setList((current) => current && { ...current, groups });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not move the group");
+      await reload();
+    }
+  }
+
   /** Its tasks fall back to the plain list — or, with withTasks, its open ones go too. */
   const removeGroup = (id: number, withTasks = false) =>
     attempt(() =>
@@ -299,6 +327,7 @@ export function useTasks(enabled: boolean) {
     addGroup,
     updateGroup,
     removeGroup,
+    reorderGroups,
   };
 }
 
