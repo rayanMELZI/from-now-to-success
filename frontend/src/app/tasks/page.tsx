@@ -14,6 +14,8 @@ import {
   type TaskTag,
 } from "@/lib/types";
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   CircleCheckBig,
   FolderPlus,
@@ -106,6 +108,7 @@ function TasksPage() {
     addGroup,
     updateGroup,
     removeGroup,
+    reorderGroups,
   } = useTasks(enabled);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [filterId, setFilterId] = useState<number | null>(null);
@@ -294,10 +297,18 @@ function TasksPage() {
 
       {view === "group" && (sections.length > 0 || open.length > 0) ? (
         <div className="mt-4 space-y-3">
-          {sections.map(({ group, tasks }) => (
+          {sections.map(({ group, tasks }, i) => (
             <GroupSection
               key={group.id}
               group={group}
+              onMove={(by) => {
+                // Swap with its neighbour on screen; hidden groups keep their place.
+                const order = sections.map((s) => s.group.id);
+                [order[i], order[i + by]] = [order[i + by], order[i]];
+                void reorderGroups(order);
+              }}
+              first={i === 0}
+              last={i === sections.length - 1}
               count={tasks.length}
               overdue={tasks.filter((t) => t.dueDate !== null && t.dueDate < list.today).length}
               folded={folded.includes(group.id)}
@@ -722,6 +733,9 @@ function TagEditorRow({
  */
 function GroupSection({
   group,
+  onMove,
+  first,
+  last,
   count,
   overdue,
   folded,
@@ -731,6 +745,10 @@ function GroupSection({
   children,
 }: {
   group: TaskGroup;
+  /** -1 moves it up a place, 1 down. */
+  onMove: (by: -1 | 1) => void;
+  first: boolean;
+  last: boolean;
   count: number;
   overdue: number;
   folded: boolean;
@@ -779,6 +797,30 @@ function GroupSection({
         >
           <Plus size={15} />
         </button>
+        {!(first && last) && (
+          <>
+            <button
+              type="button"
+              onClick={() => onMove(-1)}
+              disabled={first}
+              aria-label={`Move ${group.name} up`}
+              title="Move up"
+              className="btn-icon disabled:opacity-30"
+            >
+              <ArrowUp size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onMove(1)}
+              disabled={last}
+              aria-label={`Move ${group.name} down`}
+              title="Move down"
+              className="btn-icon disabled:opacity-30"
+            >
+              <ArrowDown size={15} />
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={onEdit}
