@@ -325,7 +325,7 @@ export interface TaskList {
   done: Task[];
   /** Every tag the user has, oldest first. */
   tags: TaskTag[];
-  /** Every group the user has, oldest first. */
+  /** Every group the user has, in the order they chose. */
   groups: TaskGroup[];
 }
 
