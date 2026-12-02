@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -45,6 +46,9 @@ public class TaskDtos {
             @NotNull @Pattern(regexp = TAG_COLORS, message = "Unknown group colour") String color) {}
 
     public record GroupResponse(Long id, String name, String note, String color) {}
+
+    /** Group ids top to bottom: all of the user's groups, or only some of them. */
+    public record GroupOrderRequest(@NotEmpty List<@NotNull Long> groupIds) {}
 
     /** Puts a task in a group, or takes it out of any with null. */
     public record GroupMoveRequest(Long groupId) {}
