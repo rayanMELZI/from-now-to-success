@@ -50,6 +50,10 @@ public class TaskGroup {
     @Column(nullable = false, length = 16)
     private String color;
 
+    /** User-chosen position in the list of groups; ties break on id. */
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
     private Instant createdAt;
 }
