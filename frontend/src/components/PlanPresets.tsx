@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Bookmark, LayoutTemplate, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { plainText } from "@/lib/richText";
+import { MAX_TASK_TITLE, MAX_TASK_TITLE_STORED } from "@/components/Tasks";
 import { formatMinute, parseMinute, type Habit, type PlanPreset } from "@/lib/types";
 import { Modal } from "@/components/Modal";
 import { RichField, RichText } from "@/components/ui/RichText";
@@ -11,7 +12,6 @@ import { RichField, RichText } from "@/components/ui/RichText";
 /** The server's limits, so the editor stops before it is told off. */
 const MAX_LINES = 60;
 const MAX_NAME = 60;
-const MAX_TITLE = 120;
 
 /** "6 lines · 07:30 → 22:00" — enough to tell two presets apart at a glance. */
 export function presetSummary(preset: PlanPreset): string {
@@ -406,7 +406,8 @@ function PresetEditor({
               <RichField
                 value={line.title}
                 onChange={(title) => patch(line.key, { title })}
-                maxLength={MAX_TITLE}
+                maxLength={MAX_TASK_TITLE}
+                storedMax={MAX_TASK_TITLE_STORED}
                 placeholder="What"
                 ariaLabel="What this line is"
               />

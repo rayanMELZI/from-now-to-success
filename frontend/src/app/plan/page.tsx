@@ -41,7 +41,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { TaskQuickAdd, TaskRow, useTasks } from "@/components/Tasks";
+import { MAX_TASK_TITLE, MAX_TASK_TITLE_STORED, TaskQuickAdd, TaskRow, titleIsValid, useTasks } from "@/components/Tasks";
 import { PresetsDialog, presetSummary } from "@/components/PlanPresets";
 import { plainText } from "@/lib/richText";
 import { RichField, RichText } from "@/components/ui/RichText";
@@ -1505,8 +1505,8 @@ function BlockFields({
   // neither belongs in a day's plan.
   const pickable = habits.filter((h) => h.status !== "LOCKED" && !h.archivedAt);
   const minute = parseMinute(time);
-  // Some words, and within the server's 120 characters once formatted.
-  const valid = plainText(title).trim().length > 0 && title.trim().length <= 120 && minute !== null;
+  // The same title rules as a task's: one is often taken from the list.
+  const valid = titleIsValid(title) && minute !== null;
 
   /** Picking a habit fills the line for you; picking it again unlinks it. */
   function pickHabit(habit: Habit) {
@@ -1556,7 +1556,8 @@ function BlockFields({
           <span className="field-label mb-0.5">What</span>
           <RichField
             value={title}
-            maxLength={120}
+            maxLength={MAX_TASK_TITLE}
+            storedMax={MAX_TASK_TITLE_STORED}
             onChange={setTitle}
             onEnter={submit}
             onEscape={onCancel}

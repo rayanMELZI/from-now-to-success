@@ -10,6 +10,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import com.fnts.common.RichSize;
+
 public class TaskDtos {
 
     /** Open tasks a user can hold at once; the cap keeps one list bounded. */
@@ -26,8 +28,18 @@ public class TaskDtos {
     public static final String TAG_COLORS =
             "gray|red|orange|amber|green|teal|sky|indigo|violet|pink";
 
+    /** Characters a task title shows at most; its formatting marks do not count. */
+    public static final int MAX_TITLE = 120;
+
+    /**
+     * The stored title at most, marks included: room for every character to
+     * carry its own colour and styles, while one request stays bounded.
+     */
+    public static final int MAX_TITLE_STORED = 3000;
+
     public record TaskRequest(
-            @NotBlank @Size(max = 120) String title,
+            @NotBlank @RichSize(max = MAX_TITLE, stored = MAX_TITLE_STORED,
+                    message = "must be at most " + MAX_TITLE + " characters") String title,
             /** The day it should be done by; null for no deadline. */
             LocalDate dueDate,
             /** Its tags; null leaves them as they are (none for a new task). */

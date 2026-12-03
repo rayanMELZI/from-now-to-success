@@ -179,12 +179,14 @@ type Snapshot = { runs: Run[]; selection: Selection };
  * what comes next) and press a button of the bar shown under it while it has
  * focus, or Ctrl+B / I / U / Shift+X. The value in and out is the stored
  * markup string; `maxLength` caps the words, and a note says when the
- * formatting makes the stored string too long — the same rules as the app.
+ * formatting makes the stored string longer than `storedMax` (by default
+ * `maxLength` too) — the same rules as the server.
  */
 export function RichField({
   value,
   onChange,
   maxLength,
+  storedMax = maxLength,
   placeholder,
   ariaLabel,
   autoFocus = false,
@@ -196,7 +198,10 @@ export function RichField({
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** Characters shown at most: the formatting marks do not count. */
   maxLength?: number;
+  /** The stored string at most, formatting marks included. */
+  storedMax?: number;
   placeholder?: string;
   ariaLabel: string;
   autoFocus?: boolean;
@@ -515,7 +520,7 @@ export function RichField({
   }
 
   const stored = serializeRich(runs).length;
-  const over = maxLength !== undefined && stored > maxLength;
+  const over = storedMax !== undefined && stored > storedMax;
 
   return (
     <div className="min-w-0 flex-1">
@@ -589,7 +594,7 @@ export function RichField({
       )}
       {over && (
         <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-          Too long with its formatting ({stored}/{maxLength}) — shorten it or remove some styles.
+          Too long with its formatting ({stored}/{storedMax}) — shorten it or remove some styles.
         </p>
       )}
     </div>

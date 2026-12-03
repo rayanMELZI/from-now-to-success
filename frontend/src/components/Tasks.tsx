@@ -19,12 +19,17 @@ import { plainText } from "@/lib/richText";
 import { RichField, RichText } from "@/components/ui/RichText";
 import { Popover } from "@/components/ui/Popover";
 
-/** The longest a stored title may be, formatting marks included (as on the server). */
+/** The most characters a title shows; its formatting marks do not count (as on the server). */
 export const MAX_TASK_TITLE = 120;
 
-/** A title worth saving: some words, and within the server's limit once formatted. */
-export const titleIsValid = (title: string) =>
-  plainText(title).trim().length > 0 && title.trim().length <= MAX_TASK_TITLE;
+/** The longest a stored title may be, formatting marks included (as on the server). */
+export const MAX_TASK_TITLE_STORED = 3000;
+
+/** A title worth saving: some words, no more than the limit, formatting left out. */
+export const titleIsValid = (title: string) => {
+  const words = plainText(title.trim());
+  return words.trim().length > 0 && words.length <= MAX_TASK_TITLE && title.trim().length <= MAX_TASK_TITLE_STORED;
+};
 
 /** Same rule as the plan page: dates in the app's language, not the browser's. */
 const DATE_LOCALE = "en-GB";
@@ -397,6 +402,7 @@ export function TaskQuickAdd({
         <RichField
           value={title}
           maxLength={MAX_TASK_TITLE}
+          storedMax={MAX_TASK_TITLE_STORED}
           autoFocus={autoFocus}
           onChange={setTitle}
           onEnter={() => void submit()}
