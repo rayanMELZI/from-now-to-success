@@ -44,6 +44,7 @@ import {
   TaskQuickAdd,
   TaskRow,
   MAX_TASK_TITLE,
+  MAX_TASK_TITLE_STORED,
   titleIsValid,
   useTasks,
 } from "@/components/Tasks";
@@ -435,6 +436,7 @@ function TaskEditor({
         <RichField
           value={title}
           maxLength={MAX_TASK_TITLE}
+          storedMax={MAX_TASK_TITLE_STORED}
           autoFocus
           onChange={setTitle}
           onEnter={save}
