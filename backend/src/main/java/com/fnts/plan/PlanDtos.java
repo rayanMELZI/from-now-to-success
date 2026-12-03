@@ -11,6 +11,9 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import com.fnts.common.RichSize;
+import com.fnts.task.TaskDtos;
+
 public class PlanDtos {
 
     /** Minutes in a day: a start time is 0 (00:00) .. 1439 (23:59). */
@@ -22,8 +25,10 @@ public class PlanDtos {
     /** Enough for every kind of day a person lives, few enough to scan at a glance. */
     public static final int MAX_PRESETS = 30;
 
+    /** Titles follow a task's rules, since a task's title becomes a block's. */
     public record BlockRequest(
-            @NotBlank @Size(max = 120) String title,
+            @NotBlank @RichSize(max = TaskDtos.MAX_TITLE, stored = TaskDtos.MAX_TITLE_STORED,
+                    message = "must be at most " + TaskDtos.MAX_TITLE + " characters") String title,
             /** When this is finished; the block runs from the end of the one before. */
             @NotNull @Min(0) @Max(LAST_MINUTE) Integer endMinute,
             /** The habit this block stands for; null for a plain block. */
@@ -33,7 +38,8 @@ public class PlanDtos {
 
     /** One line of a preset, as written in the preset editor or taken from a day. */
     public record PresetLineRequest(
-            @NotBlank @Size(max = 120) String title,
+            @NotBlank @RichSize(max = TaskDtos.MAX_TITLE, stored = TaskDtos.MAX_TITLE_STORED,
+                    message = "must be at most " + TaskDtos.MAX_TITLE + " characters") String title,
             @NotNull @Min(0) @Max(LAST_MINUTE) Integer endMinute,
             /** The habit this line stands for; null for a plain line. */
             Long habitId) {}
