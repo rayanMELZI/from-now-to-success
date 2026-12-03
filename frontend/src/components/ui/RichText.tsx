@@ -223,10 +223,51 @@ export function RichField({
   const composing = useRef(false);
   const undoStack = useRef<Snapshot[]>([]);
   const redoStack = useRef<Snapshot[]>([]);
+  // A mouse or finger held down anywhere on the page.
+  const pressing = useRef(false);
 
   useEffect(() => {
     pendingRef.current = pending;
   }, [pending]);
+
+  useEffect(() => {
+    const down = () => {
+      pressing.current = true;
+    };
+    const up = () => {
+      pressing.current = false;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+
+  // Leaving the box hides the bar. When a press took the focus away (on a
+  // Save button below, say), the bar stays until that press is over: taking
+  // it away at once would move the button up from under the pointer, and the
+  // click would never reach it.
+  function handleBlur() {
+    setChoosingColor(false);
+    if (!pressing.current) {
+      setFocused(false);
+      return;
+    }
+    const release = () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      // After the click that ends this press has been handled.
+      setTimeout(() => {
+        if (document.activeElement !== boxRef.current) setFocused(false);
+      }, 0);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+  }
 
   // A value set from outside (cleared after adding, say) replaces the text.
   useEffect(() => {
@@ -499,10 +540,7 @@ export function RichField({
           handleInput();
         }}
         onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          setChoosingColor(false);
-        }}
+        onBlur={handleBlur}
         style={multiline ? { minHeight: `calc(${rows * 1.5}em + 1rem + 2px)` } : undefined}
         className={`field cursor-text whitespace-pre-wrap break-words empty:before:pointer-events-none empty:before:text-ink-faint empty:before:content-[attr(data-placeholder)] ${className}`}
       />
