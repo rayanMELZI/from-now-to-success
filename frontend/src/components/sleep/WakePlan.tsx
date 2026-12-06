@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AlarmClock, BedDouble, Brain, Footprints, Rocket, Sunrise, X } from "lucide-react";
 import type { SleepAnalysis, SleepPlan, SleepPlanDay } from "@/lib/types";
 import {
@@ -373,7 +373,7 @@ function DayCard({ day, index, today }: { day: SleepPlanDay; index: number; toda
   );
 }
 
-function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-lg bg-surface-sunken px-1 py-1.5">
       <p className="flex items-center justify-center gap-1 text-ink-faint">
