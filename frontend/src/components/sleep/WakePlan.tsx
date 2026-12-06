@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { AlarmClock, BedDouble, Brain, Footprints, Rocket, Sunrise, X } from "lucide-react";
+import { AlarmClock, BedDouble, Brain, ChevronDown, Footprints, Rocket, Sunrise, X } from "lucide-react";
 import type { SleepAnalysis, SleepPlan, SleepPlanDay } from "@/lib/types";
 import {
   LEVELS,
@@ -230,6 +230,8 @@ function verdict(plan: SleepPlan, today: string): string {
 function PlanView({ plan, today, debt }: { plan: SleepPlan; today: string; debt: number }) {
   const hasRamp = plan.ramp.length > 0;
   const [mode, setMode] = useState<"jump" | "ramp">("jump");
+  // The morning whose advice is unfolded: the first one to start with.
+  const [openDay, setOpenDay] = useState<number | null>(0);
   const rampEnd = hasRamp ? plan.ramp[plan.ramp.length - 1].date : null;
 
   return (
@@ -271,17 +273,24 @@ function PlanView({ plan, today, debt }: { plan: SleepPlan; today: string; debt:
       {mode === "jump" || !hasRamp ? (
         <>
           {plan.days.length > 1 && <LevelStrip days={plan.days} />}
-          <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <ol className="divide-y divide-line rounded-xl border border-line">
             {plan.days.map((day, i) => (
-              <DayCard key={day.date} day={day} index={i} today={today} />
+              <DayRow
+                key={day.date}
+                day={day}
+                index={i}
+                today={today}
+                open={openDay === i}
+                onToggle={() => setOpenDay(openDay === i ? null : i)}
+              />
             ))}
           </ol>
         </>
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-ink-soft">
-            Move the alarm {hours(30)} earlier each morning, and go to bed when the evening
-            line says. Each step is small enough to stay inside what the body absorbs in a
+            Move the alarm {hours(30)} earlier each morning, and go to bed at the time shown
+            for the night before. Each step is small enough to stay inside what the body absorbs in a
             day, so no morning should feel worse than okay. You arrive{" "}
             <b className="text-ink">{relativeDay(rampEnd!, today)}</b>
             {rampEnd! > plan.start
@@ -338,37 +347,65 @@ function LevelStrip({ days }: { days: SleepPlanDay[] }) {
   );
 }
 
-function DayCard({ day, index, today }: { day: SleepPlanDay; index: number; today: string }) {
+/** One morning: the essentials on a line, the advice unfolded beneath. */
+function DayRow({
+  day,
+  index,
+  today,
+  open,
+  onToggle,
+}: {
+  day: SleepPlanDay;
+  index: number;
+  today: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const level = LEVELS[day.level];
   return (
-    <li className="rounded-xl border border-line p-3">
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-semibold">Day {index + 1}</span>
-        <span className="text-sm text-ink-soft">{relativeDay(day.date, today)}</span>
-        <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${level.badge}`}>
+    <li>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-surface-sunken"
+      >
+        <ChevronDown
+          size={15}
+          className={`shrink-0 text-ink-faint transition-transform ${open ? "" : "-rotate-90"}`}
+        />
+        <span className="font-semibold">Day {index + 1}</span>
+        <span className="truncate text-ink-soft">{relativeDay(day.date, today)}</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${level.badge}`}>
           {level.label}
         </span>
-      </div>
+        <span className="ml-auto flex shrink-0 items-center gap-1 font-semibold tabular-nums">
+          <AlarmClock size={14} className="text-amber-600" /> {clock(day.wakeMinute)}
+        </span>
+      </button>
 
-      <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
-        <Fact icon={<BedDouble size={14} />} label="Lights out" value={clock(day.bedMinute)} />
-        <Fact icon={<AlarmClock size={14} />} label="Alarm" value={clock(day.wakeMinute)} />
-        <Fact icon={<Brain size={14} />} label="Hard work from" value={clock(day.focusFrom)} />
-      </div>
-      <p className="mt-2 text-xs text-ink-faint">
-        About {hours(day.expectedSleep)} of sleep
-        {day.gap > 20 ? ` · body still ${hours(day.gap)} behind` : ""}
-        {day.gap < -20 ? ` · body still ${hours(-day.gap)} ahead` : ""}
-      </p>
-
-      <p className="mt-2 text-sm">
-        <span className="font-medium">First hour: </span>
-        <span className="text-ink-soft">{level.firstHour}</span>
-      </p>
-      <p className="mt-1 text-sm">
-        <span className="font-medium">The day: </span>
-        <span className="text-ink-soft">{level.load}</span>
-      </p>
+      {open && (
+        <div className="px-3 pb-3">
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <Fact icon={<BedDouble size={14} />} label="Bed" value={clock(day.bedMinute)} />
+            <Fact icon={<AlarmClock size={14} />} label="Alarm" value={clock(day.wakeMinute)} />
+            <Fact icon={<Brain size={14} />} label="Focus from" value={clock(day.focusFrom)} />
+          </div>
+          <p className="mt-2 text-xs text-ink-faint">
+            Bed the night before · about {hours(day.expectedSleep)} of sleep
+            {day.gap > 20 ? ` · body still ${hours(day.gap)} behind` : ""}
+            {day.gap < -20 ? ` · body still ${hours(-day.gap)} ahead` : ""}
+          </p>
+          <p className="mt-2 text-sm">
+            <span className="font-medium">First hour: </span>
+            <span className="text-ink-soft">{level.firstHour}</span>
+          </p>
+          <p className="mt-1 text-sm">
+            <span className="font-medium">The day: </span>
+            <span className="text-ink-soft">{level.load}</span>
+          </p>
+        </div>
+      )}
     </li>
   );
 }
