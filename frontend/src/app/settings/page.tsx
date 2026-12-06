@@ -5,7 +5,7 @@ import { api, download } from "@/lib/api";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { useOnboarding } from "@/lib/onboarding";
-import { BookOpen, CircleCheckBig, ClipboardList, Download, LogOut, MapPin, Monitor, Moon, Sun } from "lucide-react";
+import { BookOpen, CircleCheckBig, ClipboardList, Download, LogOut, MapPin, Monitor, Moon, MoonStar, Sun } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/ui/Page";
 import { Segmented } from "@/components/ui/Segmented";
 import {
@@ -35,6 +35,8 @@ function SettingsPage() {
   const [plannerBusy, setPlannerBusy] = useState(false);
   const tasksOn = user?.tasksEnabled ?? false;
   const [tasksBusy, setTasksBusy] = useState(false);
+  const sleepOn = user?.sleepEnabled ?? false;
+  const [sleepBusy, setSleepBusy] = useState(false);
   const [exporting, setExporting] = useState<"zip" | "json" | null>(null);
 
   useEffect(() => {
@@ -93,6 +95,22 @@ function SettingsPage() {
       setError(err instanceof Error ? err.message : "Could not save that");
     } finally {
       setTasksBusy(false);
+    }
+  }
+
+  async function toggleSleep() {
+    setSleepBusy(true);
+    setError(null);
+    try {
+      await api("/api/users/me/settings", {
+        method: "PATCH",
+        body: { sleepEnabled: !sleepOn },
+      });
+      await refreshUser();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that");
+    } finally {
+      setSleepBusy(false);
     }
   }
 
@@ -319,6 +337,49 @@ function SettingsPage() {
             <span
               className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
                 tasksOn ? "left-5.5" : "left-0.5"
+              }`}
+            />
+          </span>
+        </button>
+        <button
+          onClick={toggleSleep}
+          disabled={sleepBusy}
+          className={`flex w-full items-center gap-3 rounded-xl border-2 p-3 text-left transition-all disabled:opacity-50 ${
+            sleepOn
+              ? "border-amber-400 bg-amber-50 shadow-sm dark:bg-amber-400/10"
+              : "border-stone-200 hover:border-line-strong dark:hover:border-stone-600"
+          }`}
+        >
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all ${
+              sleepOn
+                ? "scale-110 bg-amber-500 text-white"
+                : "bg-amber-100 text-amber-600 dark:bg-amber-900/50"
+            }`}
+          >
+            <MoonStar size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span
+              className={`block text-sm font-semibold ${
+                sleepOn ? "text-amber-800 dark:text-amber-300" : ""
+              }`}
+            >
+              Sleep log
+            </span>
+            <span className="block text-xs text-ink-soft">
+              A line a night for when you slept and woke — adds a &ldquo;Sleep&rdquo; tab
+              that reads your body clock and tells how hard an earlier alarm will be.
+            </span>
+          </span>
+          <span
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+              sleepOn ? "bg-amber-500" : "bg-line-strong"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                sleepOn ? "left-5.5" : "left-0.5"
               }`}
             />
           </span>

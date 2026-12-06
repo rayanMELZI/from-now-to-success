@@ -18,7 +18,7 @@ public class AuthDtos {
     public record UserInfo(Long id, String username, String email,
                            int totalPoints, int level, String timezone, int reminderHour,
                            int dayEndHour, int weekStartDay, boolean plannerEnabled,
-                           boolean tasksEnabled) {}
+                           boolean tasksEnabled, boolean sleepEnabled) {}
 
     public record AuthResponse(String accessToken, UserInfo user) {}
 

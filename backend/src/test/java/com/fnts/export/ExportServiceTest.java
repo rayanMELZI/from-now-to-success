@@ -14,6 +14,7 @@ import com.fnts.export.ExportDtos.CheckinEntry;
 import com.fnts.export.ExportDtos.Export;
 import com.fnts.export.ExportDtos.HabitEntry;
 import com.fnts.export.ExportDtos.HabitTally;
+import com.fnts.export.ExportDtos.SleepNight;
 
 class ExportServiceTest {
 
@@ -64,13 +65,24 @@ class ExportServiceTest {
                 checkin(MONDAY.plusWeeks(1), "MISSED"),
                 checkin(MONDAY.plusDays(1), "DONE"));
         Export data = new Export(ExportDtos.FORMAT, Instant.now(), null, List.of(run), checkins,
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String[] lines = ExportService.weekdaysCsv(data).split("\r\n");
         assertEquals("habit_id,habit,mon_done_rate,tue_done_rate,wed_done_rate,thu_done_rate,"
                 + "fri_done_rate,sat_done_rate,sun_done_rate,answers", lines[0]);
         assertEquals("1,Run,0.5,1.0,,,,,,3", lines[1]);
         assertEquals(",All habits,0.5,1.0,,,,,,3", lines[2]);
+    }
+
+    @Test
+    void sleepTableGivesHoursSleptInDecimals() {
+        SleepNight night = new SleepNight(MONDAY, "23:30", "07:15", 465, 4, true, null);
+        Export data = new Export(ExportDtos.FORMAT, Instant.now(), null, List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(night));
+
+        String[] lines = ExportService.sleepCsv(data).split("\r\n");
+        assertEquals("wake_date,weekday,bedtime,wake_time,hours_slept,quality,alarm,note", lines[0]);
+        assertEquals(MONDAY + ",Mon,23:30,07:15,7.8,4,true,", lines[1]);
     }
 
     private static CheckinEntry checkin(LocalDate date, String status) {

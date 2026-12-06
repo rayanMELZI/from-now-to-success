@@ -12,6 +12,7 @@ import {
   ListChecks,
   Map,
   Moon,
+  MoonStar,
   Settings,
   Star,
   Sun,
@@ -30,6 +31,9 @@ const planLink = { href: "/plan", label: "Plan", Icon: ClipboardList };
 /** Same deal for the tasks list. */
 const tasksLink = { href: "/tasks", label: "Tasks", Icon: CircleCheckBig };
 
+/** And for the sleep log. */
+const sleepLink = { href: "/sleep", label: "Sleep", Icon: MoonStar };
+
 export function Nav() {
   const { user, logout } = useAuth();
   const { resolved, setTheme } = useTheme();
@@ -41,6 +45,7 @@ export function Nav() {
     ...baseLinks.slice(0, 2),
     ...(user.plannerEnabled ? [planLink] : []),
     ...(user.tasksEnabled ? [tasksLink] : []),
+    ...(user.sleepEnabled ? [sleepLink] : []),
     ...baseLinks.slice(2),
   ];
 
@@ -116,11 +121,13 @@ export function Nav() {
       {/* mobile bottom tab bar — the app-like navigation */}
       <nav
         className={`fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden ${
-          links.length === 6
-            ? "grid-cols-6"
-            : links.length === 5
-              ? "grid-cols-5"
-              : "grid-cols-4"
+          links.length === 7
+            ? "grid-cols-7"
+            : links.length === 6
+              ? "grid-cols-6"
+              : links.length === 5
+                ? "grid-cols-5"
+                : "grid-cols-4"
         }`}
       >
         {links.map((link) => {

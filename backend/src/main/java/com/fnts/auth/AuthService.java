@@ -116,7 +116,7 @@ public class AuthService {
                 user.getTotalPoints(), Levels.levelFor(user.getTotalPoints()),
                 user.getTimezone(), user.getReminderHour(),
                 user.getDayEndHour(), user.getWeekStartDay(), user.isPlannerEnabled(),
-                user.isTasksEnabled());
+                user.isTasksEnabled(), user.isSleepEnabled());
     }
 
     /** Refresh tokens are stored hashed so a DB leak doesn't leak usable tokens. */

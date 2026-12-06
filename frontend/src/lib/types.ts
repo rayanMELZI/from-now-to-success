@@ -18,6 +18,8 @@ export interface UserInfo {
   plannerEnabled: boolean;
   /** Opt-in: reveals the tasks page, its nav tab and the plan's tasks panel. */
   tasksEnabled: boolean;
+  /** Opt-in: reveals the sleep log page and its nav tab. */
+  sleepEnabled: boolean;
 }
 
 export interface Habit {
@@ -467,4 +469,73 @@ export function formatClock(seconds: number): { days: number; time: string } {
     days: Math.floor(s / DAY),
     time: `${pad(Math.floor((s % DAY) / HOUR))}:${pad(Math.floor((s % HOUR) / 60))}:${pad(s % 60)}`,
   };
+}
+
+/** How a morning of a new wake-up time should feel, best to worst. */
+export type SleepLevel = "GOOD" | "OKAY" | "ROUGH" | "HARD";
+
+/** One night of the sleep log, filed under the morning it ended on. */
+export interface SleepEntry {
+  wakeDate: string;
+  /** Local clock times, minutes after midnight. */
+  bedMinute: number;
+  wakeMinute: number;
+  durationMinutes: number;
+  /** 1 (wrecked) to 5 (great). */
+  quality: number | null;
+  alarm: boolean;
+  note: string | null;
+}
+
+/** A morning of the hard-start plan, with the bedtime of the night before. */
+export interface SleepPlanDay {
+  date: string;
+  wakeMinute: number;
+  bedMinute: number;
+  expectedSleep: number;
+  /** Minutes the body clock still lags the alarm (negative: runs ahead). */
+  gap: number;
+  level: SleepLevel;
+  /** From when demanding work should go well. */
+  focusFrom: number;
+}
+
+export interface SleepRampDay {
+  date: string;
+  wakeMinute: number;
+  bedMinute: number;
+}
+
+export interface SleepPlan {
+  targetWake: number;
+  start: string;
+  /** Minutes the target sits before the body clock (negative: after it). */
+  gap: number;
+  days: SleepPlanDay[];
+  ramp: SleepRampDay[];
+  readyOn: string | null;
+}
+
+export interface SleepAnalysis {
+  nights: number;
+  enough: boolean;
+  bodyWake: number | null;
+  bodyBed: number | null;
+  midSleep: number | null;
+  averageSleep: number | null;
+  debt: number;
+  wakeSpread: number | null;
+  socialJetLag: number | null;
+  alarmPercent: number | null;
+  averageQuality: number | null;
+  plan: SleepPlan | null;
+}
+
+export interface SleepData {
+  today: string;
+  needMinutes: number;
+  targetWake: number | null;
+  targetFrom: string | null;
+  entries: SleepEntry[];
+  analysis: SleepAnalysis;
 }
