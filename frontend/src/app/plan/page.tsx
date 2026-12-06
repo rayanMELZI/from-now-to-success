@@ -46,6 +46,7 @@ import { PresetsDialog, presetSummary } from "@/components/PlanPresets";
 import { plainText } from "@/lib/richText";
 import { RichField, RichText } from "@/components/ui/RichText";
 import { PageHeader, PageShell } from "@/components/ui/Page";
+import { MorningHint } from "@/components/sleep/MorningHint";
 import { HabitPicker } from "@/components/ui/HabitPicker";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -696,6 +697,8 @@ function PlanPage() {
           </>
         }
       />
+
+      <MorningHint enabled={user?.sleepEnabled ?? false} date={day.date} />
 
       {blocks.length > 0 && (
         <div ref={progressRef} className="mb-4 flex items-center gap-3">
