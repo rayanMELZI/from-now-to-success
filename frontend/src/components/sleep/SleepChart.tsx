@@ -29,7 +29,7 @@ export function SleepChart({
   bodyWake: number | null;
   onPick: (date: string) => void;
 }) {
-  const [span, setSpan] = useState<"14" | "31" | "62">("31");
+  const [span, setSpan] = useState<"14" | "30" | "60">("30");
 
   const byDate = useMemo(() => new Map(entries.map((e) => [e.wakeDate, e])), [entries]);
   const days = useMemo(
@@ -84,9 +84,9 @@ export function SleepChart({
           onChange={setSpan}
           ariaLabel="How far back"
           options={[
-            { value: "14", label: "2 weeks" },
-            { value: "31", label: "Month" },
-            { value: "62", label: "2 months" },
+            { value: "14", label: "14 days" },
+            { value: "30", label: "30 days" },
+            { value: "60", label: "60 days" },
           ]}
         />
       </div>
