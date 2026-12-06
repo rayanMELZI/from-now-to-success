@@ -59,6 +59,22 @@ public class User {
     @Column(name = "tasks_enabled", nullable = false)
     private boolean tasksEnabled = false;
 
+    /** Opt-in: the sleep log page stays hidden until asked for. */
+    @Column(name = "sleep_enabled", nullable = false)
+    private boolean sleepEnabled = false;
+
+    /** Sleep needed a night, in minutes. */
+    @Column(name = "sleep_need_minutes", nullable = false)
+    private int sleepNeedMinutes = 480;
+
+    /** The wake-up time aimed for, minutes after midnight; null for none. */
+    @Column(name = "sleep_target_wake")
+    private Integer sleepTargetWake;
+
+    /** The first morning the aimed-for wake-up time applies to. */
+    @Column(name = "sleep_target_from")
+    private LocalDate sleepTargetFrom;
+
     @Column(name = "last_reminder_date")
     private LocalDate lastReminderDate;
 
