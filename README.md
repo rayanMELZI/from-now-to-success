@@ -32,6 +32,19 @@ cells on the map — from *now* to *success*.
   carry coloured **tags** (up to 5 each) to filter or sort the list by, sit in a
   hideable panel beside the plan and be pulled into it; ticking the plan line
   ticks the task. Neither touches points.
+- **Sleep log** (off until turned on in Settings): one line a night — lights
+  out, wake-up, how rested you felt, alarm or not — drawn as a notebook page,
+  a bar per morning across the hours. From the last two weeks it reads your
+  **body clock** (when you really wake, recent nights weighing most), your
+  average night, sleep debt, regularity, weekend shift and alarm use. Set a
+  wake-up goal and a first morning, and the **wake-up plan** rates each
+  morning (hard, rough, okay, good) with a bedtime for the night before, what
+  the first hour can hold and from when demanding work makes sense — or the
+  gentle way, half an hour earlier each day. The model follows sleep research:
+  the clock moves ~45 min a day earlier, ~90 later; falling asleep more than
+  an hour before your usual bedtime rarely works. The daily plan shows the
+  day's rating at the top, so the morning gets planned around the body.
+  Nothing here touches points.
 - **Task groups**: tasks about the same problem ("Move flat") gathered in one
   group, with an optional note on what it is about. Unlike tags a task sits in
   one group at most. The *By group* view shows each group as its own card —
