@@ -21,7 +21,7 @@ CREATE TABLE sleep_entries (
     bed_minute   INT         NOT NULL CHECK (bed_minute BETWEEN 0 AND 1439),
     wake_minute  INT         NOT NULL CHECK (wake_minute BETWEEN 0 AND 1439),
     -- How rested you felt, 1 (wrecked) to 5 (great); null when not said.
-    quality      SMALLINT    CHECK (quality BETWEEN 1 AND 5),
+    quality      INT         CHECK (quality BETWEEN 1 AND 5),
     -- Woken by an alarm rather than on your own.
     alarm        BOOLEAN     NOT NULL DEFAULT FALSE,
     -- Encrypted free text, like task titles.
