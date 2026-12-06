@@ -82,7 +82,7 @@ export const LEVELS: Record<
     bar: "bg-red-500",
     firstHour:
       "Your body still thinks it is night. Plan nothing but getting up: lights on, curtains open, water, ten minutes outside. No decisions, nothing you dread.",
-    load: "Keep the morning to routine and easy wins. Anything that needs a clear head goes after the time below.",
+    load: "Keep the morning to routine and easy wins. Anything that needs a clear head waits for the “focus from” time.",
   },
   ROUGH: {
     label: "Rough",
