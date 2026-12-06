@@ -84,9 +84,9 @@ export function SleepChart({
           onChange={setSpan}
           ariaLabel="How far back"
           options={[
-            { value: "14", label: "14 days" },
-            { value: "30", label: "30 days" },
-            { value: "60", label: "60 days" },
+            { value: "14", label: <span className="whitespace-nowrap">14 days</span> },
+            { value: "30", label: <span className="whitespace-nowrap">30 days</span> },
+            { value: "60", label: <span className="whitespace-nowrap">60 days</span> },
           ]}
         />
       </div>
@@ -95,10 +95,11 @@ export function SleepChart({
         {/* hour scale */}
         <div />
         <div className="relative mb-1 h-4 text-[10px] text-ink-faint tabular-nums">
-          {ticks.map((t) => (
+          {ticks.map((t, i) => (
             <span
               key={t}
-              className="absolute -translate-x-1/2"
+              // Every other hour on a phone, where they would run together.
+              className={`absolute -translate-x-1/2 ${step === 60 && i % 2 === 1 ? "max-sm:hidden" : ""}`}
               style={{ left: pct(t) }}
             >
               {Number(clock(t + 720).slice(0, 2))}
