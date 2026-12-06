@@ -25,7 +25,8 @@ public class UserController {
                                   @Min(0) @Max(23) Integer dayEndHour,
                                   @Min(1) @Max(7) Integer weekStartDay,
                                   Boolean plannerEnabled,
-                                  Boolean tasksEnabled) {}
+                                  Boolean tasksEnabled,
+                                  Boolean sleepEnabled) {}
 
     private final UserRepository userRepository;
 
@@ -64,6 +65,9 @@ public class UserController {
         }
         if (request.tasksEnabled() != null) {
             user.setTasksEnabled(request.tasksEnabled());
+        }
+        if (request.sleepEnabled() != null) {
+            user.setSleepEnabled(request.sleepEnabled());
         }
         return AuthService.toUserInfo(userRepository.save(user));
     }
