@@ -24,12 +24,14 @@ public final class ExportDtos {
                          List<PresetEntry> presets,
                          List<TaskEntry> tasks,
                          List<TagEntry> taskTags,
-                         List<GroupEntry> taskGroups) {}
+                         List<GroupEntry> taskGroups,
+                         List<SleepNight> sleep) {}
 
     public record Profile(String username, String email, Instant memberSince,
                           String timezone, int reminderHour, int dayEndHour,
                           int weekStartDay, int totalPoints, int level,
-                          boolean plannerEnabled, boolean tasksEnabled) {}
+                          boolean plannerEnabled, boolean tasksEnabled,
+                          boolean sleepEnabled, int sleepNeedMinutes) {}
 
     /** A habit's settings and state, plus a tally of every answer it got. */
     public record HabitEntry(Long id, String name, String description,
@@ -68,4 +70,8 @@ public final class ExportDtos {
     public record TagEntry(String name, String color) {}
 
     public record GroupEntry(String name, String note, String color) {}
+
+    /** One night of the sleep log, under the morning it ended on; times are local. */
+    public record SleepNight(LocalDate wakeDate, String bedTime, String wakeTime,
+                             int durationMinutes, Integer quality, boolean alarm, String note) {}
 }

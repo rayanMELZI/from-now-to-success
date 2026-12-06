@@ -37,6 +37,7 @@ import com.fnts.export.ExportDtos.PresetLineEntry;
 import com.fnts.export.ExportDtos.Profile;
 import com.fnts.export.ExportDtos.TagEntry;
 import com.fnts.export.ExportDtos.GroupEntry;
+import com.fnts.export.ExportDtos.SleepNight;
 import com.fnts.export.ExportDtos.TaskEntry;
 import com.fnts.export.ExportDtos.TimerRunEntry;
 import com.fnts.habit.Habit;
@@ -44,6 +45,7 @@ import com.fnts.habit.HabitRepository;
 import com.fnts.plan.PlanBlock;
 import com.fnts.plan.PlanBlockRepository;
 import com.fnts.plan.PlanPresetRepository;
+import com.fnts.sleep.SleepEntryRepository;
 import com.fnts.task.Task;
 import com.fnts.task.TaskGroupRepository;
 import com.fnts.task.TaskRepository;
@@ -58,7 +60,7 @@ import tools.jackson.databind.SerializationFeature;
 
 /**
  * Gathers everything a user has put into the app — habits, every check-in,
- * timer runs, the daily plan, presets and tasks — so they can study it
+ * timer runs, the daily plan, presets, tasks and sleep — so they can study it
  * elsewhere. Texts are decrypted on the way out, like on any other read.
  */
 @Service
@@ -73,13 +75,14 @@ public class ExportService {
     private final TaskRepository tasks;
     private final TaskTagRepository tags;
     private final TaskGroupRepository groups;
+    private final SleepEntryRepository sleep;
     private final ObjectMapper objectMapper;
 
     public ExportService(UserRepository users, HabitRepository habits, HabitLogRepository logs,
                          HabitTimerRunRepository timerRuns, PlanBlockRepository planBlocks,
                          PlanPresetRepository presets, TaskRepository tasks,
                          TaskTagRepository tags, TaskGroupRepository groups,
-                         ObjectMapper objectMapper) {
+                         SleepEntryRepository sleep, ObjectMapper objectMapper) {
         this.users = users;
         this.habits = habits;
         this.logs = logs;
@@ -89,6 +92,7 @@ public class ExportService {
         this.tasks = tasks;
         this.groups = groups;
         this.tags = tags;
+        this.sleep = sleep;
         this.objectMapper = objectMapper;
     }
 
@@ -144,14 +148,21 @@ public class ExportService {
                 .map(g -> new GroupEntry(g.getName(), g.getNote(), g.getColor()))
                 .toList();
 
+        List<SleepNight> nights = sleep.findByUserIdOrderByWakeDateAsc(userId).stream()
+                .map(n -> new SleepNight(n.getWakeDate(), clock(n.getBedMinute()),
+                        clock(n.getWakeMinute()), n.durationMinutes(), n.getQuality(),
+                        n.isAlarm(), n.getNote()))
+                .toList();
+
         Profile profile = new Profile(user.getUsername(), user.getEmail(), user.getCreatedAt(),
                 user.getTimezone(), user.getReminderHour(), user.getDayEndHour(),
                 user.getWeekStartDay(), user.getTotalPoints(), Levels.levelFor(user.getTotalPoints()),
-                user.isPlannerEnabled(), user.isTasksEnabled());
+                user.isPlannerEnabled(), user.isTasksEnabled(),
+                user.isSleepEnabled(), user.getSleepNeedMinutes());
 
         return new Export(ExportDtos.FORMAT, Instant.now(), profile, habitEntries, checkins,
                 runs, plan, presetEntries, taskEntries, tagEntries,
-                groupEntries);
+                groupEntries, nights);
     }
 
     /**
@@ -174,6 +185,7 @@ public class ExportService {
         files.put("timer_runs.csv", timerRunsCsv(data, zone));
         files.put("plan.csv", planCsv(data));
         files.put("tasks.csv", tasksCsv(data, zone));
+        files.put("sleep.csv", sleepCsv(data));
 
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
@@ -346,12 +358,22 @@ public class ExportService {
         return csv.toString();
     }
 
+    static String sleepCsv(Export data) {
+        Csv csv = new Csv("wake_date", "weekday", "bedtime", "wake_time", "hours_slept",
+                "quality", "alarm", "note");
+        for (SleepNight n : data.sleep()) {
+            csv.row(n.wakeDate(), weekday(n.wakeDate().getDayOfWeek()), n.bedTime(), n.wakeTime(),
+                    Math.round(n.durationMinutes() / 6.0) / 10.0, n.quality(), n.alarm(), n.note());
+        }
+        return csv.toString();
+    }
+
     private static String readme(Export data) {
         return """
                 fromNowToSuccess — your data, exported %s (UTC)
 
                 export.json     Everything in one file: profile, habits, every check-in,
-                                timer runs, daily plan, presets, tasks, tags and groups.
+                                timer runs, daily plan, presets, tasks, tags, groups and sleep.
                                 Times are UTC; texts keep their formatting marks
                                 (**bold**, _italic_, ~~struck~~, ++underlined++, {red:…}).
                 habits.csv      One line per habit: settings, current state and a tally
@@ -364,6 +386,8 @@ public class ExportService {
                 timer_runs.csv  Each finished run of a timer habit and how long it lasted.
                 plan.csv        Every line of your daily plan, day by day.
                 tasks.csv       Every task, done or not, with its tags and group.
+                sleep.csv       Every night of the sleep log: bedtime, wake-up, hours
+                                slept, how rested you felt, alarm or not.
 
                 The CSV files hold plain text and times in your timezone (%s);
                 they open in any spreadsheet app.
