@@ -55,6 +55,19 @@ export function longDayLabel(date: string): string {
   });
 }
 
+/** "8 Nov – 7 Dec 2026": a stretch of mornings, the year once it isn't this one. */
+export function rangeLabel(from: string, to: string): string {
+  const fmt = (date: string, withYear: boolean) =>
+    new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      ...(withYear ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    });
+  const thisYear = String(new Date().getFullYear());
+  return `${fmt(from, false)} – ${fmt(to, !to.startsWith(thisYear))}`;
+}
+
 /** "today", "tomorrow", or the day itself. */
 export function relativeDay(date: string, today: string): string {
   if (date === today) return "today";
