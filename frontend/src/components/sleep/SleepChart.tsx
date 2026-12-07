@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { SleepEntry } from "@/lib/types";
-import { clock, dayLabel, hours, nightTone, shiftDate } from "@/lib/sleep";
+import { clock, dayLabel, hours, nightTone, rangeLabel, shiftDate } from "@/lib/sleep";
 import { Segmented } from "@/components/ui/Segmented";
 
 /**
@@ -12,7 +13,8 @@ import { Segmented } from "@/components/ui/Segmented";
  *
  * Times sit on an axis that starts at noon, so a night never breaks at
  * midnight. Each row is a button: an empty one logs that night, a full one
- * edits it.
+ * edits it. The arrows page back through older stretches, as far as you go;
+ * `onRange` asks the page for the nights of each stretch shown.
  */
 export function SleepChart({
   entries,
@@ -21,6 +23,7 @@ export function SleepChart({
   targetWake,
   bodyWake,
   onPick,
+  onRange,
 }: {
   entries: SleepEntry[];
   today: string;
@@ -28,13 +31,22 @@ export function SleepChart({
   targetWake: number | null;
   bodyWake: number | null;
   onPick: (date: string) => void;
+  onRange: (from: string, to: string) => void;
 }) {
   const [span, setSpan] = useState<"14" | "30" | "60">("30");
+  // The last morning on screen: today, or older once paged back.
+  const [end, setEnd] = useState(today);
+  const length = Number(span);
+  const start = shiftDate(end, 1 - length);
+
+  useEffect(() => {
+    onRange(start, end);
+  }, [start, end, onRange]);
 
   const byDate = useMemo(() => new Map(entries.map((e) => [e.wakeDate, e])), [entries]);
   const days = useMemo(
-    () => Array.from({ length: Number(span) }, (_, i) => shiftDate(today, i - Number(span) + 1)),
-    [span, today],
+    () => Array.from({ length }, (_, i) => shiftDate(end, i - length + 1)),
+    [length, end],
   );
 
   // Minutes after noon of the evening before.
@@ -78,6 +90,30 @@ export function SleepChart({
     <div className="card p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium">Your nights</h2>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setEnd(shiftDate(end, -length))}
+            aria-label="Older nights"
+            title="Older nights"
+            className="btn-icon h-8 w-8 border border-line-strong"
+          >
+            <ChevronLeft size={15} />
+          </button>
+          <span className="min-w-[7.5rem] text-center text-xs tabular-nums text-ink-soft">
+            {rangeLabel(start, end)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setEnd(shiftDate(end, length) > today ? today : shiftDate(end, length))}
+            disabled={end >= today}
+            aria-label="Newer nights"
+            title="Newer nights"
+            className="btn-icon h-8 w-8 border border-line-strong disabled:opacity-30"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
         <Segmented
           size="sm"
           value={span}
