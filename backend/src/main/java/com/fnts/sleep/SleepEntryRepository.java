@@ -14,5 +14,9 @@ public interface SleepEntryRepository extends JpaRepository<SleepEntry, Long> {
     /** Every night logged, oldest first (export). */
     List<SleepEntry> findByUserIdOrderByWakeDateAsc(Long userId);
 
+    /** The nights that ended between two mornings, both included, oldest first. */
+    List<SleepEntry> findByUserIdAndWakeDateBetweenOrderByWakeDateAsc(Long userId, LocalDate from,
+                                                                     LocalDate to);
+
     Optional<SleepEntry> findByUserIdAndWakeDate(Long userId, LocalDate wakeDate);
 }

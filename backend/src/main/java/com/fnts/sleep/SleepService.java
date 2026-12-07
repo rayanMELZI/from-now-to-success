@@ -2,13 +2,16 @@ package com.fnts.sleep;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fnts.common.ApiException;
 import com.fnts.sleep.SleepCoach.Night;
+import com.fnts.sleep.SleepDtos.BatchNight;
 import com.fnts.sleep.SleepDtos.EntryRequest;
 import com.fnts.sleep.SleepDtos.EntryResponse;
 import com.fnts.sleep.SleepDtos.GoalRequest;
@@ -46,30 +49,80 @@ public class SleepService {
                         user.getSleepTargetWake(), user.getSleepTargetFrom()));
     }
 
+    /** The nights that ended between two mornings, both included: any stretch of the past. */
+    @Transactional(readOnly = true)
+    public List<EntryResponse> range(Long userId, LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw ApiException.badRequest("The range starts after it ends");
+        }
+        if (from.plusDays(SleepDtos.MAX_RANGE_DAYS).isBefore(to)) {
+            throw ApiException.badRequest(
+                    "Ask for at most " + SleepDtos.MAX_RANGE_DAYS + " days at a time");
+        }
+        return entryRepository.findByUserIdAndWakeDateBetweenOrderByWakeDateAsc(userId, from, to)
+                .stream().map(SleepDtos::toResponse).toList();
+    }
+
     /** Writes the night that ended on a morning, replacing what was there. */
     @Transactional
     public EntryResponse save(Long userId, LocalDate wakeDate, EntryRequest request) {
         User user = load(userId);
-        if (wakeDate.isAfter(today(user))) {
-            throw ApiException.badRequest("That morning hasn't come yet");
+        return SleepDtos.toResponse(write(user, wakeDate, request.bedMinute(), request.wakeMinute(),
+                request.quality(), request.alarm(), request.note()));
+    }
+
+    /**
+     * Fills in or clears many nights at once — catching up on a week or a
+     * month. All or nothing: one bad night and none is written. Returns the
+     * page again, as the coach reads the new nights.
+     */
+    @Transactional
+    public SleepResponse saveBatch(Long userId, List<BatchNight> nights) {
+        User user = load(userId);
+        Set<LocalDate> seen = new HashSet<>();
+        for (BatchNight night : nights) {
+            if (!seen.add(night.wakeDate())) {
+                throw ApiException.badRequest("The same morning appears twice: " + night.wakeDate());
+            }
         }
-        if (SleepMath.duration(request.bedMinute(), request.wakeMinute()) == 0) {
+        for (BatchNight night : nights) {
+            if (night.bedMinute() == null && night.wakeMinute() == null) {
+                entryRepository.findByUserIdAndWakeDate(userId, night.wakeDate())
+                        .ifPresent(entryRepository::delete);
+                continue;
+            }
+            if (night.bedMinute() == null || night.wakeMinute() == null) {
+                throw ApiException.badRequest(
+                        "Give both times for " + night.wakeDate() + ", or neither to clear it");
+            }
+            write(user, night.wakeDate(), night.bedMinute(), night.wakeMinute(), night.quality(),
+                    night.alarm(), night.note());
+        }
+        return get(userId);
+    }
+
+    private SleepEntry write(User user, LocalDate wakeDate, int bedMinute, int wakeMinute,
+                             Integer quality, Boolean alarm, String rawNote) {
+        if (wakeDate.isAfter(today(user))) {
+            throw ApiException.badRequest("The morning of " + wakeDate + " hasn't come yet");
+        }
+        if (SleepMath.duration(bedMinute, wakeMinute) == 0) {
             throw ApiException.badRequest("Bedtime and wake-up can't be the same time");
         }
-        SleepEntry entry = entryRepository.findByUserIdAndWakeDate(userId, wakeDate)
+        SleepEntry entry = entryRepository.findByUserIdAndWakeDate(user.getId(), wakeDate)
                 .orElseGet(() -> {
                     SleepEntry fresh = new SleepEntry();
                     fresh.setUser(user);
                     fresh.setWakeDate(wakeDate);
                     return fresh;
                 });
-        entry.setBedMinute(request.bedMinute());
-        entry.setWakeMinute(request.wakeMinute());
-        entry.setQuality(request.quality());
-        entry.setAlarm(Boolean.TRUE.equals(request.alarm()));
-        String note = request.note() == null ? null : request.note().strip();
+        entry.setBedMinute(bedMinute);
+        entry.setWakeMinute(wakeMinute);
+        entry.setQuality(quality);
+        entry.setAlarm(Boolean.TRUE.equals(alarm));
+        String note = rawNote == null ? null : rawNote.strip();
         entry.setNote(note == null || note.isEmpty() ? null : note);
-        return SleepDtos.toResponse(entryRepository.save(entry));
+        return entryRepository.save(entry);
     }
 
     @Transactional

@@ -1,6 +1,7 @@
 package com.fnts.sleep;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -11,10 +12,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fnts.auth.CurrentUser;
+import com.fnts.sleep.SleepDtos.BatchRequest;
 import com.fnts.sleep.SleepDtos.EntryRequest;
 import com.fnts.sleep.SleepDtos.EntryResponse;
 import com.fnts.sleep.SleepDtos.GoalRequest;
@@ -35,6 +38,21 @@ public class SleepController {
     @GetMapping
     public SleepResponse get(@AuthenticationPrincipal CurrentUser user) {
         return sleepService.get(user.id());
+    }
+
+    /** The nights between two mornings, both included, oldest first. */
+    @GetMapping("/entries")
+    public List<EntryResponse> range(@AuthenticationPrincipal CurrentUser user,
+                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return sleepService.range(user.id(), from, to);
+    }
+
+    /** Fills in or clears many nights at once; returns the whole page again. */
+    @PutMapping("/entries")
+    public SleepResponse saveBatch(@AuthenticationPrincipal CurrentUser user,
+                                   @Valid @RequestBody BatchRequest request) {
+        return sleepService.saveBatch(user.id(), request.nights());
     }
 
     /** Logs (or rewrites) the night that ended on that morning. */
