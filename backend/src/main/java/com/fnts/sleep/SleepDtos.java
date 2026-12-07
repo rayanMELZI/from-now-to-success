@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.fnts.sleep.SleepCoach.Analysis;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -15,12 +16,33 @@ public class SleepDtos {
     /** Days of nights the page gets back: enough for a month-long chart and some. */
     public static final int HISTORY_DAYS = 62;
 
+    /** The widest range of nights one request may ask for. */
+    public static final int MAX_RANGE_DAYS = 366;
+
+    /** Nights one batch may write: two months of filling in. */
+    public static final int MAX_BATCH = 62;
+
     public record EntryRequest(
             @NotNull @Min(0) @Max(1439) Integer bedMinute,
             @NotNull @Min(0) @Max(1439) Integer wakeMinute,
             @Min(1) @Max(5) Integer quality,
             Boolean alarm,
             @Size(max = 500) String note) {}
+
+    /**
+     * One night of a batch. With both times null the night is cleared;
+     * otherwise both are needed.
+     */
+    public record BatchNight(
+            @NotNull LocalDate wakeDate,
+            @Min(0) @Max(1439) Integer bedMinute,
+            @Min(0) @Max(1439) Integer wakeMinute,
+            @Min(1) @Max(5) Integer quality,
+            Boolean alarm,
+            @Size(max = 500) String note) {}
+
+    public record BatchRequest(
+            @NotNull @Size(min = 1, max = MAX_BATCH) List<@NotNull @Valid BatchNight> nights) {}
 
     public record EntryResponse(LocalDate wakeDate, int bedMinute, int wakeMinute,
                                 int durationMinutes, Integer quality, boolean alarm,
