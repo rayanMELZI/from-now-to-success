@@ -34,7 +34,10 @@ cells on the map — from *now* to *success*.
   ticks the task. Neither touches points.
 - **Sleep log** (off until turned on in Settings): one line a night — lights
   out, wake-up, how rested you felt, alarm or not — drawn as a notebook page,
-  a bar per morning across the hours. From the last two weeks it reads your
+  a bar per morning across the hours, paged back as far as you like. Any
+  past night can be logged or edited — tap its row, pick its morning in the
+  form, or catch up a week at a time with *Past nights* (copy the night above,
+  clear one by emptying its times). From the last two weeks it reads your
   **body clock** (when you really wake, recent nights weighing most), your
   average night, sleep debt, regularity, weekend shift and alarm use. Set a
   wake-up goal and a first morning, and the **wake-up plan** rates each
