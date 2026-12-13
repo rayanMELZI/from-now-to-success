@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { CalendarDays, Check, Folder, FolderInput, Plus, Tag, X } from "lucide-react";
 import { api } from "@/lib/api";
 import {
@@ -128,19 +136,22 @@ export function useTasks(enabled: boolean) {
   const [error, setError] = useState<string | null>(null);
 
   // setState only inside the promise callbacks (react-hooks/set-state-in-effect).
-  const reload = useCallback(
-    () =>
+  const fetchList = useCallback(
+    (apply: (next: TaskList) => void) =>
       api<TaskList>("/api/tasks")
-        .then(setList)
+        .then(apply)
         .catch((err: unknown) =>
           setError(err instanceof Error ? err.message : "Could not load your tasks"),
         ),
     [],
   );
+  const reload = useCallback(() => fetchList(setList), [fetchList]);
 
   useEffect(() => {
-    if (enabled) void reload();
-  }, [enabled, reload]);
+    // The first load lands mid page-load: as a transition React builds the
+    // list in slices instead of one long main-thread block.
+    if (enabled) void fetchList((next) => startTransition(() => setList(next)));
+  }, [enabled, fetchList]);
 
   async function attempt(action: () => Promise<unknown>) {
     setError(null);

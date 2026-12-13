@@ -50,6 +50,25 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-page text-ink transition-colors">
+        {/* Start restoring the session now, while the app's code is still on
+            its way: every page waits on this one round trip before it can
+            ask for its data. api.ts picks the answer up instead of sending
+            its own. Same request, same cookie — only sooner. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var p=fetch('/api/auth/refresh',{method:'POST',credentials:'same-origin'});p.catch(function(){});window.__fntsRefresh=p}catch(e){}})()",
+          }}
+        />
+        {/* A remembered account means the header is coming: flag it before
+            first paint so its space is held (globals.css, .nav-slot). The
+            key is offline.ts's USER_KEY. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{if(localStorage.getItem('fnts.lastUser'))document.documentElement.setAttribute('data-nav','')}catch(e){}})()",
+          }}
+        />
         {/* set the theme class before first paint to avoid a flash */}
         <script
           dangerouslySetInnerHTML={{
@@ -61,7 +80,7 @@ export default function RootLayout({
           <AuthProvider>
             <OnboardingProvider>
               <RegisterSW />
-              <div className="sticky top-0 z-40">
+              <div className="nav-slot sticky top-0 z-40">
                 <OfflineBanner />
                 <Nav />
               </div>

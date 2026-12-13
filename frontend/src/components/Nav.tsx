@@ -1,10 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { FeedbackButton } from "./FeedbackButton";
+// The 192px app icon scaled down per screen density: the bar shows it at
+// 28px, and imported files get hashed URLs the browser may cache for good.
+import logo1x from "@/assets/logo-28.webp";
+import logo2x from "@/assets/logo-56.webp";
+import logo3x from "@/assets/logo-84.webp";
 import {
   BarChart3,
   CircleCheckBig,
@@ -35,9 +41,38 @@ const tasksLink = { href: "/tasks", label: "Tasks", Icon: CircleCheckBig };
 const sleepLink = { href: "/sleep", label: "Sleep", Icon: MoonStar };
 
 export function Nav() {
-  const { user, logout } = useAuth();
+  const { user: signedIn, pendingUser, loading, logout } = useAuth();
+  // While the session restores, draw the header for the account this device
+  // last showed: it is the same bar a moment later, minus the layout shift.
+  const user = signedIn ?? pendingUser;
+
+  // The space held for the header before React ran (layout.tsx) has done its
+  // job once the bar is drawn — or once the restore found nobody, so a
+  // signed-out page does not keep an empty strip on top.
+  const settled = user !== null || !loading;
+  useEffect(() => {
+    if (settled) document.documentElement.removeAttribute("data-nav");
+  }, [settled]);
   const { resolved, setTheme } = useTheme();
   const pathname = usePathname();
+
+  // Tab links prefetch their page so switching is instant — but all seven at
+  // once, mid-load, fight the page being opened for the network and the main
+  // thread. So they join one at a time, each in an idle moment once the
+  // session is in; from then on Next keeps them fresh exactly as before.
+  const [warmed, setWarmed] = useState(0);
+  const tabCount = 7;
+  useEffect(() => {
+    if (!signedIn || warmed >= tabCount) return;
+    const step = () => setWarmed((n) => n + 1);
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(step, { timeout: 3000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(step, 300);
+    return () => window.clearTimeout(handle);
+  }, [signedIn, warmed]);
+  const prefetchFor = (index: number) => (index < warmed ? undefined : false);
 
   if (!user) return null;
 
@@ -55,9 +90,20 @@ export function Nav() {
           offline banner so the two never overlap */}
       <header className="border-b border-line-strong bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+          <Link
+            href="/"
+            prefetch={prefetchFor(0)}
+            className="flex items-center gap-2 font-semibold tracking-tight"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/icon-192.png" alt="" className="h-7 w-7" />
+            <img
+              src={logo2x.src}
+              srcSet={`${logo1x.src} 1x, ${logo2x.src} 2x, ${logo3x.src} 3x`}
+              width={28}
+              height={28}
+              alt=""
+              className="h-7 w-7"
+            />
             <span className="hidden sm:inline">
               fromNow<span className="text-amber-600">To</span>Success
             </span>
@@ -68,10 +114,11 @@ export function Nav() {
 
           {/* desktop tabs */}
           <nav className="hidden gap-1 text-sm sm:flex">
-            {links.map((link) => (
+            {links.map((link, index) => (
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={prefetchFor(index)}
                 aria-current={pathname === link.href ? "page" : undefined}
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors ${
                   pathname === link.href
@@ -130,12 +177,13 @@ export function Nav() {
                 : "grid-cols-4"
         }`}
       >
-        {links.map((link) => {
+        {links.map((link, index) => {
           const active = pathname === link.href;
           return (
             <Link
               key={link.href}
               href={link.href}
+              prefetch={prefetchFor(index)}
               className={`flex flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${
                 active ? "text-accent-ink" : "text-ink-faint"
               }`}

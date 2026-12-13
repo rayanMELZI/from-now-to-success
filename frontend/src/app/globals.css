@@ -261,3 +261,10 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Until React draws the header, hold its place when this device has a
+   remembered account (flagged before first paint in layout.tsx): otherwise
+   the page paints first and then slides 61px down under the bar. */
+html[data-nav] .nav-slot:not(:has(header)) {
+  min-height: 61px;
+}

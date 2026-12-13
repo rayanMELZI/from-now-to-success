@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { RequireAuth, useAuth } from "@/lib/auth";
+import { RequireAuth, bootSession, useAuth } from "@/lib/auth";
 import {
   formatGap,
   formatMinute,
@@ -15,6 +15,7 @@ import {
   type PlanDay,
   type PlanPreset,
   type PlanShiftResult,
+  type SleepData,
   type Task,
   type TodayEntry,
   type TodayResponse,
@@ -160,6 +161,61 @@ function shiftNotice(count: number, asked: number, applied: number): string {
   return `${lines} moved ${formatGap(Math.abs(applied))} ${direction}${trimmed}`;
 }
 
+/* ---------- opening the page ---------- */
+
+type Settled<T> = { ok: true; value: T } | { ok: false; reason: unknown };
+
+function settle<T>(request: Promise<T>): Promise<Settled<T>> {
+  return request.then(
+    (value) => ({ ok: true as const, value }),
+    (reason: unknown) => ({ ok: false as const, reason }),
+  );
+}
+
+/**
+ * Everything the day shows, sent at once and handed over together: each
+ * answer applied on its own re-rendered the whole day — a long main-thread
+ * block apiece on a phone — and popped chips, presets and the morning hint
+ * in around a timeline already on screen, shoving it about.
+ */
+function loadOpening(sleepEnabled: boolean) {
+  return Promise.all([
+    settle(api<PlanPreset[]>("/api/plan/presets")),
+    settle(api<PlanDay>("/api/plan")),
+    settle(api<Habit[]>("/api/habits")),
+    settle(api<TodayResponse>("/api/checkins/today")),
+    // The hint is a nicety: when it can't load, it simply stays away.
+    sleepEnabled ? settle(api<SleepData>("/api/sleep")) : null,
+  ]);
+}
+
+type Opening = Awaited<ReturnType<typeof loadOpening>>;
+
+/**
+ * Opening /plan straight from the address bar or the home screen: the
+ * requests go out the moment the session is restored, alongside React
+ * drawing the page, instead of only once it has — that render is the better
+ * part of a second on a phone. Taken by the first mount; every later visit
+ * loads the usual way.
+ */
+let bootLoad: Promise<Opening | null> | null =
+  typeof window !== "undefined" &&
+  // Still loading the document: this is a cold open, not a tap on the tab.
+  document.readyState !== "complete" &&
+  window.location.pathname === "/plan"
+    ? bootSession.then((signedIn) =>
+        signedIn?.plannerEnabled ? loadOpening(signedIn.sleepEnabled) : null,
+      )
+    : null;
+
+/** The opening load: the one started at boot if there is one, else a new one. */
+function openingLoad(sleepEnabled: boolean): Promise<Opening> {
+  const booted = bootLoad;
+  bootLoad = null;
+  if (!booted) return loadOpening(sleepEnabled);
+  return booted.then((loaded) => loaded ?? loadOpening(sleepEnabled));
+}
+
 /* ---------- the page ---------- */
 
 function PlanPage() {
@@ -185,6 +241,7 @@ function PlanPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [presets, setPresets] = useState<PlanPreset[]>([]);
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const [sleep, setSleep] = useState<SleepData | null>(null);
   // Whether the progress row, home of the Select button, is on screen.
   const [progressVisible, setProgressVisible] = useState(true);
   const [progressEl, progressRef] = useState<HTMLDivElement | null>(null);
@@ -245,15 +302,27 @@ function PlanPage() {
 
   useEffect(() => {
     if (!user?.plannerEnabled) return;
-    loadPresets().catch(() => setPresets([]));
-    load(null).catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : "Could not load your plan"),
-    );
-    api<Habit[]>("/api/habits").then(setHabits).catch(() => setHabits([]));
-    api<TodayResponse>("/api/checkins/today")
-      .then(setToday)
-      .catch(() => setToday(null));
-  }, [load, loadPresets, user?.plannerEnabled]);
+    let live = true;
+    openingLoad(user.sleepEnabled).then(([presetsRes, dayRes, habitsRes, todayRes, sleepRes]) => {
+      if (!live) return;
+      // A transition lets React build the day in slices, answering taps in
+      // between, instead of freezing the phone for one long render.
+      startTransition(() => {
+        setPresets(presetsRes.ok ? presetsRes.value : []);
+        if (dayRes.ok) setDay(dayRes.value);
+        else {
+          const err = dayRes.reason;
+          setError(err instanceof Error ? err.message : "Could not load your plan");
+        }
+        setHabits(habitsRes.ok ? habitsRes.value : []);
+        setToday(todayRes.ok ? todayRes.value : null);
+        setSleep(sleepRes?.ok ? sleepRes.value : null);
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [user?.plannerEnabled, user?.sleepEnabled]);
 
   const blocks = useMemo(() => day?.blocks ?? [], [day]);
   const slots = useMemo(() => toSlots(blocks), [blocks]);
@@ -698,7 +767,7 @@ function PlanPage() {
         }
       />
 
-      <MorningHint enabled={user?.sleepEnabled ?? false} date={day.date} />
+      <MorningHint data={user?.sleepEnabled ? sleep : null} date={day.date} />
 
       {blocks.length > 0 && (
         <div ref={progressRef} className="mb-4 flex items-center gap-3">
