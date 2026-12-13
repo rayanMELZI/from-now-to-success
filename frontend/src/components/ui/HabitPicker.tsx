@@ -104,8 +104,15 @@ export function HabitPicker({
       </button>
     ) : null;
 
-  // Keep the highlighted row in view as the arrows walk past the fold.
+  // Keep the highlighted row in view as the arrows walk past the fold. Not on
+  // mount: the first row is highlighted and already at the top, and asking
+  // the browser where it sits would force a whole-page layout mid-load.
+  const movedActive = useRef(false);
   useEffect(() => {
+    if (!movedActive.current) {
+      movedActive.current = true;
+      return;
+    }
     listRef.current
       ?.querySelector<HTMLElement>('[data-active="true"]')
       ?.scrollIntoView({ block: "nearest" });
