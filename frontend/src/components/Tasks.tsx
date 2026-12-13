@@ -408,18 +408,23 @@ export function TaskQuickAdd({
 
   return (
     <div>
-      {/* Top-aligned: the formatting bar opens under the field while typing. */}
-      <div className="flex items-start gap-2">
-        <RichField
-          value={title}
-          maxLength={MAX_TASK_TITLE}
-          storedMax={MAX_TASK_TITLE_STORED}
-          autoFocus={autoFocus}
-          onChange={setTitle}
-          onEnter={() => void submit()}
-          placeholder={placeholder}
-          ariaLabel="New task"
-        />
+      {/* Top-aligned: the formatting bar opens under the field while typing.
+          On a phone the full composer wraps: the date and three buttons take
+          ~320px, which left the title a sliver one letter wide — so the
+          title gets its own line and the controls share the next one. */}
+      <div className={`flex items-start gap-2 ${compact ? "" : "flex-wrap sm:flex-nowrap"}`}>
+        <div className={`flex min-w-0 flex-1 ${compact ? "" : "basis-full sm:basis-0"}`}>
+          <RichField
+            value={title}
+            maxLength={MAX_TASK_TITLE}
+            storedMax={MAX_TASK_TITLE_STORED}
+            autoFocus={autoFocus}
+            onChange={setTitle}
+            onEnter={() => void submit()}
+            placeholder={placeholder}
+            ariaLabel="New task"
+          />
+        </div>
         {!compact && (
           <input
             type="date"
@@ -427,7 +432,7 @@ export function TaskQuickAdd({
             onChange={(e) => setDueDate(e.target.value)}
             aria-label="Due by (optional)"
             title="Due by (optional)"
-            className="field w-auto shrink-0 tabular-nums"
+            className="field min-w-0 flex-1 tabular-nums sm:w-auto sm:flex-none sm:shrink-0"
           />
         )}
         {withTags && (

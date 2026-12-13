@@ -86,7 +86,7 @@ export default function RootLayout({
                 <Nav />
               </div>
               {/* bottom padding clears the mobile tab bar */}
-              <main className="flex flex-1 flex-col pb-16 sm:pb-0">{children}</main>
+              <main className="flex flex-1 flex-col pb-16 lg:pb-0">{children}</main>
             </OnboardingProvider>
           </AuthProvider>
         </ThemeProvider>
