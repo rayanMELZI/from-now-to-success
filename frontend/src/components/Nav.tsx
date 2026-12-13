@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -53,6 +53,20 @@ export function Nav() {
   useEffect(() => {
     if (settled) document.documentElement.removeAttribute("data-nav");
   }, [settled]);
+  // Remember the bar's height, so that space is what the next load holds —
+  // it is taller when the window is too narrow for the tabs on one line.
+  const headerRef = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      try {
+        localStorage.setItem("fnts.navHeight", String(Math.round(el.offsetHeight)));
+      } catch {
+        /* private mode: the usual height is held instead */
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const { resolved, setTheme } = useTheme();
   const pathname = usePathname();
 
@@ -88,7 +102,7 @@ export function Nav() {
     <>
       {/* stickiness lives on the wrapper in layout.tsx, shared with the
           offline banner so the two never overlap */}
-      <header className="border-b border-line-strong bg-surface/90 backdrop-blur">
+      <header ref={headerRef} className="border-b border-line-strong bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
           <Link
             href="/"

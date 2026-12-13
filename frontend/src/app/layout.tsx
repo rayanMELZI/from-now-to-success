@@ -61,12 +61,13 @@ export default function RootLayout({
           }}
         />
         {/* A remembered account means the header is coming: flag it before
-            first paint so its space is held (globals.css, .nav-slot). The
-            key is offline.ts's USER_KEY. */}
+            first paint so its space is held (globals.css, .nav-slot), at the
+            height it last had here (Nav.tsx stores it). The account key is
+            offline.ts's USER_KEY. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{if(localStorage.getItem('fnts.lastUser'))document.documentElement.setAttribute('data-nav','')}catch(e){}})()",
+              "(function(){try{if(localStorage.getItem('fnts.lastUser')){var d=document.documentElement,h=+localStorage.getItem('fnts.navHeight');d.setAttribute('data-nav','');if(h>0)d.style.setProperty('--nav-height',h+'px')}}catch(e){}})()",
           }}
         />
         {/* set the theme class before first paint to avoid a flash */}
