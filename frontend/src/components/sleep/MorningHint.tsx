@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MoonStar } from "lucide-react";
-import { api } from "@/lib/api";
 import type { SleepData } from "@/lib/types";
 import { LEVELS, clock, hours } from "@/lib/sleep";
 
@@ -12,21 +10,13 @@ import { LEVELS, clock, hours } from "@/lib/sleep";
  * the wake-up plan, and from when demanding work makes sense — so the day
  * gets planned around the body rather than against it. Says nothing on days
  * the plan does not cover, or when the sleep log is off.
+ *
+ * The page loads the sleep data alongside the day itself: fetched from here,
+ * it only set off once the day was on screen, and the card then landed above
+ * the timeline and shoved it down.
  */
-export function MorningHint({ enabled, date }: { enabled: boolean; date: string }) {
-  const [data, setData] = useState<SleepData | null>(null);
-
-  // setState only inside the promise callback (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (!enabled) return;
-    api<SleepData>("/api/sleep")
-      .then(setData)
-      .catch(() => {
-        /* a hint, not a feature: stay quiet when it can't load */
-      });
-  }, [enabled]);
-
-  const day = enabled ? data?.analysis.plan?.days.find((d) => d.date === date) : undefined;
+export function MorningHint({ data, date }: { data: SleepData | null; date: string }) {
+  const day = data?.analysis.plan?.days.find((d) => d.date === date);
   if (!day) return null;
   const level = LEVELS[day.level];
 
