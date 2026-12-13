@@ -855,7 +855,7 @@ function PlanPage() {
         {/* Once the progress row (and its Select button) has scrolled away,
             the way into select mode follows along at the foot of the plan. */}
         {!selecting && blocks.length > 0 && !progressVisible && (
-          <div className="pointer-events-none sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mb-2 flex justify-end sm:bottom-3">
+          <div className="pointer-events-none sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mb-2 flex justify-end lg:bottom-3">
             <button
               onClick={startSelecting}
               className="btn btn-ghost pointer-events-auto h-9 min-h-0 border border-line-strong bg-surface px-3 text-xs shadow-lg"
@@ -1361,7 +1361,7 @@ function SelectBar({
   return (
     // On phones the tab bar owns the bottom of the screen, so the panel
     // parks just above it.
-    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mb-2 sm:bottom-3">
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mb-2 lg:bottom-3">
       <div className="card border-amber-300 p-3 shadow-lg dark:border-amber-500/40">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold">

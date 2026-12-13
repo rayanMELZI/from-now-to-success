@@ -58,29 +58,35 @@ export function Nav() {
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icons/icon-192.png" alt="" className="h-7 w-7" />
-            <span className="hidden sm:inline">
+            {/* the full name only once the tabs have their labels room too */}
+            <span className="hidden xl:inline">
               fromNow<span className="text-amber-600">To</span>Success
             </span>
-            <span className="sm:hidden">
+            <span className="xl:hidden">
               FN<span className="text-amber-600">T</span>S
             </span>
           </Link>
 
-          {/* desktop tabs */}
-          <nav className="hidden gap-1 text-sm sm:flex">
+          {/* Desktop tabs. Seven labelled tabs, the full name and the right
+              cluster need about 1,200px, so below xl the tabs show their
+              icons only (the label stays for screen readers and the
+              tooltip), and below lg the bottom bar takes over. Never wraps
+              or pushes the page wider: at worst the tab row scrolls. */}
+          <nav className="hidden min-w-0 gap-0.5 overflow-x-auto text-sm [scrollbar-width:none] lg:flex">
             {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 aria-current={pathname === link.href ? "page" : undefined}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                title={link.label}
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition-colors ${
                   pathname === link.href
                     ? "bg-accent-soft text-accent-ink"
                     : "text-ink-soft hover:bg-surface-sunken hover:text-ink"
                 }`}
               >
                 <link.Icon size={14} />
-                {link.label}
+                <span className="sr-only xl:not-sr-only">{link.label}</span>
               </Link>
             ))}
           </nav>
@@ -100,17 +106,18 @@ export function Nav() {
             </button>
             <span
               className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2.5 py-1 font-medium text-amber-800 tabular-nums sm:px-3 dark:text-amber-300"
-              title={`${user.totalPoints} total points · level ${user.level}`}
+              title={`${user.username} · ${user.totalPoints} total points · level ${user.level}`}
             >
               <Star size={13} fill="currentColor" /> {user.totalPoints}
               <span className="max-[380px]:hidden">· Lv {user.level}</span>
             </span>
-            <span className="hidden text-ink-soft md:inline">{user.username}</span>
-            {/* Signing out is rare; on a phone it lives in Settings so the
+            {/* The username lives in Settings ("Signed in as") and the badge's
+                tooltip: the bar has no room for a name up to 50 characters.
+                Signing out is rare; below lg it lives in Settings too, so the
                 bar keeps room for what you actually came for. */}
             <button
               onClick={logout}
-              className="hidden text-ink-faint transition-colors hover:text-ink sm:inline"
+              className="hidden whitespace-nowrap text-ink-faint transition-colors hover:text-ink lg:inline"
             >
               Log out
             </button>
@@ -118,9 +125,9 @@ export function Nav() {
         </div>
       </header>
 
-      {/* mobile bottom tab bar — the app-like navigation */}
+      {/* bottom tab bar — the app-like navigation, on phones and tablets */}
       <nav
-        className={`fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden ${
+        className={`fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden ${
           links.length === 7
             ? "grid-cols-7"
             : links.length === 6

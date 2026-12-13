@@ -56,8 +56,8 @@ export function Toast({
     <div
       role="status"
       aria-live="polite"
-      /* bottom-20 clears the mobile tab bar; sm:bottom-6 drops it back down */
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:justify-end sm:px-0"
+      /* bottom-20 clears the bottom tab bar; lg:bottom-6 drops it back down */
+      className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 sm:inset-x-auto sm:right-6 sm:justify-end sm:px-0 lg:bottom-6"
     >
       <div
         className={`animate-toast-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border p-3.5 shadow-lg ${TONES[tone]}`}
