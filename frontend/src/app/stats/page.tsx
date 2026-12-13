@@ -88,7 +88,9 @@ function HistoryChart({ history }: { history: HistoryDay[] }) {
           No history yet — check in for a few days and your progress shows up here.
         </p>
       ) : (
-        <div ref={containerRef} className="relative">
+        // The bars wait for the width, so the box holds their height until
+        // then — otherwise every card below jumps down when they appear.
+        <div ref={containerRef} className="relative" style={{ height: chartHeight + 18 }}>
           {width > 0 && (
             <svg width={width} height={chartHeight + 18}>
               {days.map((day, i) => {
