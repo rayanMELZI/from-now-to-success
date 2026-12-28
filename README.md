@@ -38,8 +38,11 @@ cells on the map — from *now* to *success*.
   past night can be logged or edited — tap its row, pick its morning in the
   form, or catch up a week at a time with *Past nights* (copy the night above,
   clear one by emptying its times). A night can hold **more than one sleep**
-  — a nap, or a night broken in two — added under the main one in the
-  night form (up to five in all, none overlapping): every sleep counts
+  — a nap, or a night broken in two. *Log a night* on a morning already
+  logged adds the new sleep beside the others instead of replacing them,
+  once it is checked against them (an overlap is refused, naming the sleep
+  it runs into); tapping a logged night in the chart edits all its sleeps
+  at once. Up to five a night, the longest being the main one; every sleep counts
   towards the night's length, average and debt, and the chart draws each
   one. Sleeps less than two hours apart are one night for the body clock
   (asleep 23:00, awake at 2, back to sleep 3 → 7 is a night from 23:00 to
