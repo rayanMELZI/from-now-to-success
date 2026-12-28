@@ -31,6 +31,9 @@ interface ExtraRow {
   wake: string;
 }
 
+/** Where a sleep added beside a logged night starts: a nap after lunch. */
+const NAP: SleepSession = { bedMinute: 14 * 60, wakeMinute: 14 * 60 + 30 };
+
 const toRows = (extra: SleepSession[] | undefined): ExtraRow[] =>
   (extra ?? []).map((x) => ({ bed: clock(x.bedMinute), wake: clock(x.wakeMinute) }));
 
@@ -44,18 +47,25 @@ const toRows = (extra: SleepSession[] | undefined): ExtraRow[] =>
  * typed so far, so a run of similar nights goes quickly.
  *
  * A night can hold more than one sleep: a nap, or a night broken in two.
- * The first pair of times is the main sleep; "Add another sleep" adds more.
+ *
+ * Two ways in. "add" logs one sleep: on a morning that already has some it
+ * goes beside them — checked against them first, never replacing them — and
+ * on an empty morning it starts the night. "edit" rewrites the whole night,
+ * every sleep of it. Each mode can switch to the other.
  */
 export function NightForm({
+  mode: initialMode = "edit",
   date,
   today,
   entry: initialEntry,
   previous,
   lookup,
   onSave,
+  onAdd,
   onDelete,
   onCancel,
 }: {
+  mode?: "add" | "edit";
   date: string;
   today: string;
   entry: SleepEntry | null;
@@ -63,17 +73,22 @@ export function NightForm({
   /** The night already logged for a morning, if any — from anywhere in the past. */
   lookup?: (date: string) => Promise<SleepEntry | null>;
   onSave: (date: string, input: NightInput) => Promise<void>;
+  /** Adds one sleep beside what the morning holds. */
+  onAdd: (date: string, input: Omit<NightInput, "extra">) => Promise<void>;
   onDelete: (date: string) => Promise<void>;
   onCancel: () => void;
 }) {
-  const start = initialEntry ?? previous;
+  const [mode, setMode] = useState(initialMode);
+  const adding = mode === "add";
+  // Adding beside a logged night starts from a nap; otherwise from a night.
+  const start = adding ? (initialEntry ? NAP : previous) : (initialEntry ?? previous);
   const [entry, setEntry] = useState(initialEntry);
   const [day, setDay] = useState(date);
   const [looking, setLooking] = useState(false);
   const [bed, setBed] = useState(clock(start?.bedMinute ?? 23 * 60));
   const [wake, setWake] = useState(clock(start?.wakeMinute ?? 7 * 60));
   // A new night copies the times of the one before, but not its naps.
-  const [extras, setExtras] = useState<ExtraRow[]>(toRows(initialEntry?.extra));
+  const [extras, setExtras] = useState<ExtraRow[]>(adding ? [] : toRows(initialEntry?.extra));
   const [quality, setQuality] = useState<number | null>(entry?.quality ?? null);
   const [alarm, setAlarm] = useState(entry?.alarm ?? false);
   const [note, setNote] = useState(entry?.note ?? "");
@@ -102,8 +117,43 @@ export function NightForm({
     }
     return null;
   })();
+  // What the morning already holds, when adding beside it.
+  const logged: SleepSession[] =
+    adding && entry ? [{ bedMinute: entry.bedMinute, wakeMinute: entry.wakeMinute }, ...entry.extra] : [];
+  const clash =
+    bedMinute !== null && wakeMinute !== null
+      ? logged.find((x) => overlap(x.bedMinute, x.wakeMinute, bedMinute, wakeMinute))
+      : undefined;
+  const full = logged.length > MAX_EXTRA_SLEEPS;
+  const addProblem = clash
+    ? `This overlaps ${clock(clash.bedMinute)} → ${clock(clash.wakeMinute)}, already logged for that morning.`
+    : full
+      ? `That night already holds ${MAX_EXTRA_SLEEPS + 1} sleeps, the most it can.`
+      : null;
   const valid =
-    length !== null && length > 0 && extraProblem === null && day <= today && !looking;
+    length !== null &&
+    length > 0 &&
+    (adding ? addProblem === null : extraProblem === null) &&
+    day <= today &&
+    !looking;
+
+  /** From adding one sleep to editing the whole night: its own times come up. */
+  function editNight() {
+    if (entry) {
+      setBed(clock(entry.bedMinute));
+      setWake(clock(entry.wakeMinute));
+      setExtras(toRows(entry.extra));
+    }
+    setMode("edit");
+  }
+
+  /** From editing the night to adding one sleep beside it. */
+  function addSleep() {
+    setBed(clock(NAP.bedMinute));
+    setWake(clock(NAP.wakeMinute));
+    setExtras([]);
+    setMode("add");
+  }
 
   function updateExtra(index: number, patch: Partial<ExtraRow>) {
     setExtras((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -122,7 +172,8 @@ export function NightForm({
     lookup(next)
       .then((found) => {
         setEntry(found);
-        if (found) {
+        // Adding keeps the sleep typed; editing brings up the night found.
+        if (found && !adding) {
           setBed(clock(found.bedMinute));
           setWake(clock(found.wakeMinute));
           setExtras(toRows(found.extra));
@@ -138,6 +189,16 @@ export function NightForm({
     if (!valid) return;
     setBusy(true);
     try {
+      if (adding) {
+        await onAdd(day, {
+          bedMinute: bedMinute!,
+          wakeMinute: wakeMinute!,
+          quality,
+          alarm,
+          note: note.trim() || null,
+        });
+        return;
+      }
       await onSave(day, {
         bedMinute: bedMinute!,
         wakeMinute: wakeMinute!,
@@ -160,7 +221,9 @@ export function NightForm({
       className="space-y-4"
     >
       <div>
-        <h2 className="text-lg font-semibold">{entry ? "Edit this night" : "Log a night"}</h2>
+        <h2 className="text-lg font-semibold">
+          {!entry ? "Log a night" : adding ? "Add a sleep" : "Edit this night"}
+        </h2>
         <p className="text-sm text-ink-soft">
           The night that ended on the morning of {longDayLabel(day)}
           {day === today ? " — last night" : ""}.
@@ -200,9 +263,27 @@ export function NightForm({
       </div>
       {looking && <p className="-mt-2 text-xs text-ink-faint">Looking up that night…</p>}
 
+      {adding && entry && (
+        <div className="rounded-lg border border-line bg-surface-sunken/50 px-3 py-2 text-sm">
+          <p className="text-ink-soft">
+            Already logged for this morning ({hours(entry.durationMinutes)}):{" "}
+            <span className="tabular-nums text-ink">
+              {logged.map((x) => `${clock(x.bedMinute)} → ${clock(x.wakeMinute)}`).join(", ")}
+            </span>
+          </p>
+          <p className="mt-0.5 text-xs text-ink-faint">
+            This sleep goes beside{" "}
+            {logged.length > 1 ? "them" : "it"}, as long as it doesn&apos;t overlap.{" "}
+            <button type="button" className="underline hover:text-ink" onClick={editNight}>
+              Edit the night instead
+            </button>
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm">
-          <span className="field-label">Lights out</span>
+          <span className="field-label">{adding && entry ? "Fell asleep" : "Lights out"}</span>
           <input
             type="time"
             className="field mt-1"
@@ -212,7 +293,7 @@ export function NightForm({
           />
         </label>
         <label className="block text-sm">
-          <span className="field-label">Got up</span>
+          <span className="field-label">{adding && entry ? "Woke up" : "Got up"}</span>
           <input
             type="time"
             className="field mt-1"
@@ -257,7 +338,7 @@ export function NightForm({
           </button>
         </div>
       ))}
-      {extras.length < MAX_EXTRA_SLEEPS && (
+      {!adding && extras.length < MAX_EXTRA_SLEEPS && (
         <button type="button" className="btn btn-ghost -mt-1 px-2 text-sm" onClick={addExtra}>
           <Plus size={15} /> Add another sleep
         </button>
@@ -265,6 +346,11 @@ export function NightForm({
       <p className="-mt-2 text-xs text-ink-soft">
         {length === null || length === 0
           ? "Bedtime and wake-up can't be the same."
+          : adding
+            ? (addProblem ??
+              (entry
+                ? `${hours(length)} more — ${hours(entry.durationMinutes + length)} that night in all.`
+                : `${hours(length)} of sleep${length > 14 * 60 ? " — that's a long one, check the times" : ""}.`))
           : extraProblem
             ? extraProblem
             : `${hours(total)} of sleep${extras.length > 0 ? ` in ${extras.length + 1} sleeps` : ""}${
@@ -326,12 +412,17 @@ export function NightForm({
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn btn-primary" disabled={!valid || busy}>
-          {busy ? "Saving…" : "Save"}
+          {busy ? "Saving…" : adding && entry ? "Add this sleep" : "Save"}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel
         </button>
-        {entry && (
+        {entry && !adding && (
+          <button type="button" className="btn btn-ghost px-2 text-sm" onClick={addSleep}>
+            <Plus size={15} /> Add a separate sleep
+          </button>
+        )}
+        {entry && !adding && (
           <button
             type="button"
             className="btn btn-ghost ml-auto text-red-600 dark:text-red-400"
