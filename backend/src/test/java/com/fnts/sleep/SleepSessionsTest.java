@@ -19,6 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.fnts.common.ApiException;
+import com.fnts.sleep.SleepDtos.AddSleepRequest;
 import com.fnts.sleep.SleepDtos.BatchNight;
 import com.fnts.sleep.SleepDtos.EntryRequest;
 import com.fnts.sleep.SleepDtos.EntryResponse;
@@ -138,5 +139,73 @@ class SleepSessionsTest {
         assertThrows(ApiException.class, () -> service.saveBatch(1L,
                 List.of(new BatchNight(TODAY.minusDays(1), 23 * H, 10 * H, null, false, null, null))));
         verify(entries, never()).save(any());
+    }
+
+    private static SleepEntry logged(int bed, int wake) {
+        SleepEntry e = new SleepEntry();
+        e.setWakeDate(TODAY);
+        e.setBedMinute(bed);
+        e.setWakeMinute(wake);
+        e.setQuality(4);
+        e.setNote("late coffee");
+        return e;
+    }
+
+    @Test
+    void addingASleepToAnEmptyMorningStartsTheNight() {
+        SleepEntryRepository entries = mock(SleepEntryRepository.class);
+        EntryResponse saved = service(entries, null).addSleep(1L, TODAY,
+                new AddSleepRequest(23 * H, 7 * H, null, null, null));
+        assertEquals(23 * H, saved.bedMinute());
+        assertTrue(saved.extra().isEmpty());
+    }
+
+    @Test
+    void aNapIsAddedBesideTheNightAndKeepsItsRating() {
+        SleepEntry night = logged(23 * H, 7 * H);
+        SleepEntryRepository entries = mock(SleepEntryRepository.class);
+        EntryResponse saved = service(entries, night).addSleep(1L, TODAY,
+                new AddSleepRequest(14 * H, 14 * H + 30, null, null, null));
+        assertEquals(23 * H, saved.bedMinute());
+        assertEquals(List.of(new Session(14 * H, 14 * H + 30)), saved.extra());
+        assertEquals(8 * H + 30, saved.durationMinutes());
+        assertEquals(4, saved.quality());
+        assertEquals("late coffee", saved.note());
+    }
+
+    @Test
+    void aLongerSleepAddedAfterANapBecomesTheMainOne() {
+        SleepEntry nap = logged(14 * H, 14 * H + 30);
+        SleepEntryRepository entries = mock(SleepEntryRepository.class);
+        EntryResponse saved = service(entries, nap).addSleep(1L, TODAY,
+                new AddSleepRequest(23 * H, 7 * H, null, null, null));
+        assertEquals(23 * H, saved.bedMinute());
+        assertEquals(7 * H, saved.wakeMinute());
+        assertEquals(List.of(new Session(14 * H, 14 * H + 30)), saved.extra());
+    }
+
+    @Test
+    void anOverlappingSleepIsRefusedAndNothingChanges() {
+        SleepEntry night = logged(23 * H, 7 * H);
+        SleepEntryRepository entries = mock(SleepEntryRepository.class);
+        SleepService service = service(entries, night);
+        ApiException e = assertThrows(ApiException.class, () -> service.addSleep(1L, TODAY,
+                new AddSleepRequest(6 * H, 8 * H, null, null, null)));
+        assertEquals(409, e.getStatus().value());
+        assertTrue(e.getMessage().contains("23:00 to 07:00"));
+        verify(entries, never()).save(any());
+        assertTrue(night.getExtra().isEmpty());
+    }
+
+    @Test
+    void aFullNightTakesNoMoreSleeps() {
+        SleepEntry night = logged(23 * H, 2 * H);
+        for (int i = 0; i < SleepDtos.MAX_EXTRA; i++) {
+            night.getExtra().add(new SleepSession((3 + i) * H, (3 + i) * H + 30));
+        }
+        SleepEntryRepository entries = mock(SleepEntryRepository.class);
+        SleepService service = service(entries, night);
+        assertThrows(ApiException.class, () -> service.addSleep(1L, TODAY,
+                new AddSleepRequest(14 * H, 15 * H, null, null, null)));
     }
 }
