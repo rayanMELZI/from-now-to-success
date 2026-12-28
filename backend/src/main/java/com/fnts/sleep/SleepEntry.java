@@ -2,12 +2,16 @@ package com.fnts.sleep;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.fnts.common.EncryptedStringConverter;
 import com.fnts.user.User;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Convert;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -15,6 +19,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -52,6 +57,12 @@ public class SleepEntry {
     @Column(nullable = false)
     private boolean alarm = false;
 
+    /** The other sleeps of that night — naps, a second half — beside the main one. */
+    @ElementCollection
+    @CollectionTable(name = "sleep_extra_sessions", joinColumns = @JoinColumn(name = "entry_id"))
+    @OrderColumn(name = "position")
+    private List<SleepSession> extra = new ArrayList<>();
+
     @Convert(converter = EncryptedStringConverter.class)
     @Column(columnDefinition = "text")
     private String note;
@@ -59,8 +70,13 @@ public class SleepEntry {
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
     private Instant createdAt;
 
-    /** Minutes asleep (in bed, lights out), from bedtime to wake-up. */
-    public int durationMinutes() {
+    /** Minutes of the main sleep, from bedtime to wake-up. */
+    public int mainMinutes() {
         return SleepMath.duration(bedMinute, wakeMinute);
+    }
+
+    /** Minutes asleep that night, every sleep counted. */
+    public int durationMinutes() {
+        return mainMinutes() + extra.stream().mapToInt(SleepSession::durationMinutes).sum();
     }
 }
