@@ -27,6 +27,8 @@ function SleepPage() {
   const [error, setError] = useState<string | null>(null);
   // The morning whose night is open in the form, or null.
   const [picked, setPicked] = useState<string | null>(null);
+  // "add" logs one more sleep for that morning; "edit" rewrites its night.
+  const [pickMode, setPickMode] = useState<"add" | "edit">("add");
   const [weekOpen, setWeekOpen] = useState(false);
   // Nights fetched from further back than the page's own two months, by date.
   const [older, setOlder] = useState<Map<string, SleepEntry>>(() => new Map());
@@ -145,6 +147,28 @@ function SleepPage() {
     }
   }
 
+  /** Opens the form to log a sleep: beside what that morning holds, never over it. */
+  function logSleep(date: string) {
+    setPickMode("add");
+    setPicked(date);
+  }
+
+  /** A row of the chart: a logged night opens to edit, an empty one to log. */
+  function pickNight(date: string) {
+    setPickMode(byDate.has(date) ? "edit" : "add");
+    setPicked(date);
+  }
+
+  async function addSleep(date: string, input: Omit<NightInput, "extra">) {
+    try {
+      await api(`/api/sleep/entries/${date}/sleeps`, { method: "POST", body: input });
+      setPicked(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add that sleep");
+    }
+  }
+
   async function deleteNight(date: string) {
     try {
       await api(`/api/sleep/entries/${date}`, { method: "DELETE" });
@@ -179,7 +203,7 @@ function SleepPage() {
             >
               <CalendarRange size={16} /> Past nights
             </button>
-            <button className="btn btn-primary" onClick={() => setPicked(data.today)}>
+            <button className="btn btn-primary" onClick={() => logSleep(data.today)}>
               <Plus size={16} /> {lastNight ? "Log a night" : "Log last night"}
             </button>
           </>
@@ -200,7 +224,7 @@ function SleepPage() {
         </p>
       ) : (
         <button
-          onClick={() => setPicked(data.today)}
+          onClick={() => logSleep(data.today)}
           className="card mb-4 flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-surface-sunken"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
@@ -224,7 +248,7 @@ function SleepPage() {
             need={data.needMinutes}
             targetWake={data.targetWake}
             bodyWake={data.analysis.bodyWake}
-            onPick={setPicked}
+            onPick={pickNight}
             onRange={onRange}
           />
         </div>
@@ -248,13 +272,15 @@ function SleepPage() {
       <Modal open={picked !== null} onClose={() => setPicked(null)}>
         {picked !== null && (
           <NightForm
-            key={picked}
+            key={`${picked}-${pickMode}`}
+            mode={pickMode}
             date={picked}
             today={data.today}
             entry={pickedEntry}
             previous={previous}
             lookup={lookup}
             onSave={saveNight}
+            onAdd={addSleep}
             onDelete={deleteNight}
             onCancel={() => setPicked(null)}
           />
