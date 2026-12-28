@@ -43,6 +43,17 @@ public class SleepDtos {
             @Size(max = MAX_EXTRA) List<@NotNull @Valid Session> extra) {}
 
     /**
+     * One more sleep for a morning, added beside what is already logged
+     * there. Null rating, alarm or note keep the night's own.
+     */
+    public record AddSleepRequest(
+            @NotNull @Min(0) @Max(1439) Integer bedMinute,
+            @NotNull @Min(0) @Max(1439) Integer wakeMinute,
+            @Min(1) @Max(5) Integer quality,
+            Boolean alarm,
+            @Size(max = 500) String note) {}
+
+    /**
      * One night of a batch. With both times null the night is cleared;
      * otherwise both are needed. A null {@code extra} keeps the night's other
      * sleeps as they were.
