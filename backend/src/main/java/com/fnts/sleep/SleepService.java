@@ -3,6 +3,7 @@ package com.fnts.sleep;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fnts.common.ApiException;
 import com.fnts.sleep.SleepCoach.Night;
+import com.fnts.sleep.SleepDtos.AddSleepRequest;
 import com.fnts.sleep.SleepDtos.BatchNight;
 import com.fnts.sleep.SleepDtos.EntryRequest;
 import com.fnts.sleep.SleepDtos.EntryResponse;
@@ -75,6 +77,56 @@ public class SleepService {
         User user = load(userId);
         return SleepDtos.toResponse(write(user, wakeDate, request.bedMinute(), request.wakeMinute(),
                 request.quality(), request.alarm(), request.note(), request.extra()));
+    }
+
+    /**
+     * Adds one sleep to a morning rather than replacing its night: a nap, or
+     * the second half of a broken night logged on its own. A morning with
+     * nothing yet gets a new night. Refused when it overlaps a sleep already
+     * there. The longest sleep of the night stays its main one.
+     */
+    @Transactional
+    public EntryResponse addSleep(Long userId, LocalDate wakeDate, AddSleepRequest request) {
+        User user = load(userId);
+        SleepEntry entry = entryRepository.findByUserIdAndWakeDate(userId, wakeDate).orElse(null);
+        if (entry == null) {
+            return SleepDtos.toResponse(write(user, wakeDate, request.bedMinute(),
+                    request.wakeMinute(), request.quality(), request.alarm(), request.note(),
+                    List.of()));
+        }
+        List<Session> all = new ArrayList<>();
+        all.add(new Session(entry.getBedMinute(), entry.getWakeMinute()));
+        entry.getExtra().forEach(x -> all.add(new Session(x.getBedMinute(), x.getWakeMinute())));
+        if (all.size() > SleepDtos.MAX_EXTRA) {
+            throw ApiException.badRequest(
+                    "A night holds " + (SleepDtos.MAX_EXTRA + 1) + " sleeps at most");
+        }
+        Session added = new Session(request.bedMinute(), request.wakeMinute());
+        for (Session logged : all) {
+            if (SleepMath.overlap(logged.bedMinute(), logged.wakeMinute(),
+                    added.bedMinute(), added.wakeMinute())) {
+                throw ApiException.conflict("This sleep overlaps the one from "
+                        + clock(logged.bedMinute()) + " to " + clock(logged.wakeMinute())
+                        + ", already logged for that morning");
+            }
+        }
+        all.add(added);
+        // On a tie the sleep already logged stays the main one.
+        Session main = all.stream()
+                .max(Comparator.comparingInt(x -> SleepMath.duration(x.bedMinute(), x.wakeMinute())))
+                .orElseThrow();
+        List<Session> extra = new ArrayList<>(all);
+        extra.remove(main);
+        return SleepDtos.toResponse(write(user, wakeDate, main.bedMinute(), main.wakeMinute(),
+                request.quality() != null ? request.quality() : entry.getQuality(),
+                request.alarm() != null ? request.alarm() : entry.isAlarm(),
+                request.note() != null ? request.note() : entry.getNote(),
+                extra));
+    }
+
+    /** "07:05": a clock time for a message. */
+    private static String clock(int minute) {
+        return String.format("%02d:%02d", minute / 60, minute % 60);
     }
 
     /**
