@@ -151,7 +151,10 @@ public class ExportService {
         List<SleepNight> nights = sleep.findByUserIdOrderByWakeDateAsc(userId).stream()
                 .map(n -> new SleepNight(n.getWakeDate(), clock(n.getBedMinute()),
                         clock(n.getWakeMinute()), n.durationMinutes(), n.getQuality(),
-                        n.isAlarm(), n.getNote()))
+                        n.isAlarm(), n.getNote(),
+                        n.getExtra().stream()
+                                .map(x -> clock(x.getBedMinute()) + "-" + clock(x.getWakeMinute()))
+                                .toList()))
                 .toList();
 
         Profile profile = new Profile(user.getUsername(), user.getEmail(), user.getCreatedAt(),
@@ -360,10 +363,11 @@ public class ExportService {
 
     static String sleepCsv(Export data) {
         Csv csv = new Csv("wake_date", "weekday", "bedtime", "wake_time", "hours_slept",
-                "quality", "alarm", "note");
+                "quality", "alarm", "note", "other_sleeps");
         for (SleepNight n : data.sleep()) {
             csv.row(n.wakeDate(), weekday(n.wakeDate().getDayOfWeek()), n.bedTime(), n.wakeTime(),
-                    Math.round(n.durationMinutes() / 6.0) / 10.0, n.quality(), n.alarm(), n.note());
+                    Math.round(n.durationMinutes() / 6.0) / 10.0, n.quality(), n.alarm(), n.note(),
+                    String.join("; ", n.otherSleeps()));
         }
         return csv.toString();
     }
@@ -387,7 +391,8 @@ public class ExportService {
                 plan.csv        Every line of your daily plan, day by day.
                 tasks.csv       Every task, done or not, with its tags and group.
                 sleep.csv       Every night of the sleep log: bedtime, wake-up, hours
-                                slept, how rested you felt, alarm or not.
+                                slept (naps and second halves counted), how rested
+                                you felt, alarm or not, and the night's other sleeps.
 
                 The CSV files hold plain text and times in your timezone (%s);
                 they open in any spreadsheet app.

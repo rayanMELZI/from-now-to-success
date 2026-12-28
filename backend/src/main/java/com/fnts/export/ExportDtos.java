@@ -71,7 +71,13 @@ public final class ExportDtos {
 
     public record GroupEntry(String name, String note, String color) {}
 
-    /** One night of the sleep log, under the morning it ended on; times are local. */
+    /**
+     * One night of the sleep log, under the morning it ended on; times are local.
+     * bedTime and wakeTime are the main sleep, durationMinutes counts them all.
+     *
+     * @param otherSleeps the night's naps and second halves, "14:00-14:30"
+     */
     public record SleepNight(LocalDate wakeDate, String bedTime, String wakeTime,
-                             int durationMinutes, Integer quality, boolean alarm, String note) {}
+                             int durationMinutes, Integer quality, boolean alarm, String note,
+                             List<String> otherSleeps) {}
 }
