@@ -43,7 +43,7 @@ class SleepBatchTest {
     }
 
     private static BatchNight night(LocalDate date, Integer bed, Integer wake) {
-        return new BatchNight(date, bed, wake, null, false, null);
+        return new BatchNight(date, bed, wake, null, false, null, null);
     }
 
     @Test
