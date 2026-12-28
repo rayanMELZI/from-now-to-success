@@ -74,8 +74,7 @@ public class SleepService {
     public EntryResponse save(Long userId, LocalDate wakeDate, EntryRequest request) {
         User user = load(userId);
         return SleepDtos.toResponse(write(user, wakeDate, request.bedMinute(), request.wakeMinute(),
-                request.quality(), request.alarm(), request.note(),
-                request.extra() == null ? List.of() : request.extra()));
+                request.quality(), request.alarm(), request.note(), request.extra()));
     }
 
     /**

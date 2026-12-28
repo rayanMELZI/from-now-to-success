@@ -30,7 +30,10 @@ public class SleepDtos {
             @NotNull @Min(0) @Max(1439) Integer bedMinute,
             @NotNull @Min(0) @Max(1439) Integer wakeMinute) {}
 
-    /** {@code extra}: the other sleeps of the night; null or empty for none. */
+    /**
+     * {@code extra}: the other sleeps of the night, empty for none; null keeps
+     * the ones logged, so a client that doesn't know about them loses nothing.
+     */
     public record EntryRequest(
             @NotNull @Min(0) @Max(1439) Integer bedMinute,
             @NotNull @Min(0) @Max(1439) Integer wakeMinute,
