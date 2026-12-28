@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fnts.auth.CurrentUser;
+import com.fnts.sleep.SleepDtos.AddSleepRequest;
 import com.fnts.sleep.SleepDtos.BatchRequest;
 import com.fnts.sleep.SleepDtos.EntryRequest;
 import com.fnts.sleep.SleepDtos.EntryResponse;
@@ -61,6 +63,14 @@ public class SleepController {
                               @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                               @Valid @RequestBody EntryRequest request) {
         return sleepService.save(user.id(), date, request);
+    }
+
+    /** Adds one sleep to that morning, beside what is logged; 409 when it overlaps. */
+    @PostMapping("/entries/{date}/sleeps")
+    public EntryResponse addSleep(@AuthenticationPrincipal CurrentUser user,
+                                  @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                  @Valid @RequestBody AddSleepRequest request) {
+        return sleepService.addSleep(user.id(), date, request);
     }
 
     @DeleteMapping("/entries/{date}")
