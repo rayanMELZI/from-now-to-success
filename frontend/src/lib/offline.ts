@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { UserInfo } from "./types";
 
 /**
@@ -70,11 +70,36 @@ export function rememberUser(user: UserInfo | null) {
   }
 }
 
-export function recallUser(): UserInfo | null {
+function readRememberedRaw(): string | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    return localStorage.getItem(USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function parseUser(raw: string | null): UserInfo | null {
+  try {
     return raw ? (JSON.parse(raw) as UserInfo) : null;
   } catch {
     return null;
   }
+}
+
+export function recallUser(): UserInfo | null {
+  return parseUser(readRememberedRaw());
+}
+
+const subscribeNever = () => () => {};
+const noRememberedUser = () => null;
+
+/**
+ * The last account this device showed, as a render-safe hook: null on the
+ * server and through hydration (so the markup matches), the stored profile
+ * right after. Read once — it is a first-paint hint, not a live source.
+ */
+export function useRememberedUser(): UserInfo | null {
+  // The raw string is the snapshot: a primitive, so it compares stable.
+  const raw = useSyncExternalStore(subscribeNever, readRememberedRaw, noRememberedUser);
+  return useMemo(() => parseUser(raw), [raw]);
 }

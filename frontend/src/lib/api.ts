@@ -32,10 +32,15 @@ interface AuthPayload {
  * truth. The service worker answers from cache when the network is down, and
  * stamps those replies — a 200 alone no longer proves we are online.
  */
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(
+  path: string,
+  init: RequestInit,
+  /** The same request already sent by someone else, to await instead. */
+  inFlight?: Promise<Response>,
+): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(path, init);
+    res = await (inFlight ?? fetch(path, init));
   } catch {
     reportUnreachable();
     throw new ApiError(0, "You're offline — this didn't reach the server.");
@@ -85,8 +90,21 @@ export function tryRefresh(): Promise<UserInfo | null> {
   return refreshing;
 }
 
+/**
+ * The refresh the page's inline script sent while this code was still
+ * downloading (see layout.tsx) — taken once, by the first refresh, so the
+ * session restore starts at the HTML instead of after the app boots.
+ */
+function takeEarlyRefresh(): Promise<Response> | undefined {
+  if (typeof window === "undefined") return undefined;
+  const holder = window as Window & { __fntsRefresh?: Promise<Response> };
+  const early = holder.__fntsRefresh;
+  delete holder.__fntsRefresh;
+  return early;
+}
+
 async function runRefresh(): Promise<UserInfo | null> {
-  const res = await send("/api/auth/refresh", { method: "POST" });
+  const res = await send("/api/auth/refresh", { method: "POST" }, takeEarlyRefresh());
   if (!res.ok) return null;
   const data: AuthPayload = await res.json();
   accessToken = data.accessToken;
