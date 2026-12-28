@@ -194,7 +194,8 @@ function SleepPage() {
 
       {lastNight ? (
         <p className="mb-4 text-sm text-ink-soft">
-          Last night: {clock(lastNight.bedMinute)} → {clock(lastNight.wakeMinute)},{" "}
+          Last night: {clock(lastNight.bedMinute)} → {clock(lastNight.wakeMinute)}
+          {lastNight.extra.map((x) => ` + ${clock(x.bedMinute)} → ${clock(x.wakeMinute)}`).join("")},{" "}
           <b className="text-ink">{hours(lastNight.durationMinutes)}</b>.
         </p>
       ) : (
