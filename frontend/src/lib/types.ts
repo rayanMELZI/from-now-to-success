@@ -474,13 +474,22 @@ export function formatClock(seconds: number): { days: number; time: string } {
 /** How a morning of a new wake-up time should feel, best to worst. */
 export type SleepLevel = "GOOD" | "OKAY" | "ROUGH" | "HARD";
 
+/** One more sleep of a night, beside the main one: a nap, a second half. */
+export interface SleepSession {
+  bedMinute: number;
+  wakeMinute: number;
+}
+
 /** One night of the sleep log, filed under the morning it ended on. */
 export interface SleepEntry {
   wakeDate: string;
-  /** Local clock times, minutes after midnight. */
+  /** The main sleep, local clock times, minutes after midnight. */
   bedMinute: number;
   wakeMinute: number;
+  /** Asleep that night, every sleep counted. */
   durationMinutes: number;
+  /** The other sleeps of the night, in the order they were typed. */
+  extra: SleepSession[];
   /** 1 (wrecked) to 5 (great). */
   quality: number | null;
   alarm: boolean;

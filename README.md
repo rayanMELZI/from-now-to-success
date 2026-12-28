@@ -37,8 +37,14 @@ cells on the map — from *now* to *success*.
   a bar per morning across the hours, paged back as far as you like. Any
   past night can be logged or edited — tap its row, pick its morning in the
   form, or catch up a week at a time with *Past nights* (copy the night above,
-  clear one by emptying its times). From the last two weeks it reads your
-  **body clock** (when you really wake, recent nights weighing most), your
+  clear one by emptying its times). A night can hold **more than one sleep**
+  — a nap, or a night broken in two — added under the main one in the
+  night form (up to five in all, none overlapping): every sleep counts
+  towards the night's length, average and debt, and the chart draws each
+  one. Sleeps less than two hours apart are one night for the body clock
+  (asleep 23:00, awake at 2, back to sleep 3 → 7 is a night from 23:00 to
+  7); a nap later in the day leaves the clock alone. From the last two
+  weeks it reads your **body clock** (when you really wake, recent nights weighing most), your
   average night, sleep debt, regularity, weekend shift and alarm use. Set a
   wake-up goal and a first morning, and the **wake-up plan** rates each
   morning (hard, rough, okay, good) with a bedtime for the night before, what

@@ -2,6 +2,7 @@ package com.fnts.sleep;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,12 +16,20 @@ import com.fnts.sleep.SleepDtos.BatchNight;
 import com.fnts.sleep.SleepDtos.EntryRequest;
 import com.fnts.sleep.SleepDtos.EntryResponse;
 import com.fnts.sleep.SleepDtos.GoalRequest;
+import com.fnts.sleep.SleepDtos.Session;
 import com.fnts.sleep.SleepDtos.SleepResponse;
 import com.fnts.user.User;
 import com.fnts.user.UserRepository;
 
 @Service
 public class SleepService {
+
+    /**
+     * Awake this long at most between two sleeps and they are still one
+     * night for the body clock: a night broken in two, or back to bed after
+     * the alarm. A nap later in the day stays apart.
+     */
+    static final int BROKEN_NIGHT_GAP = 120;
 
     private final SleepEntryRepository entryRepository;
     private final UserRepository userRepository;
@@ -38,10 +47,7 @@ public class SleepService {
         List<SleepEntry> entries = entryRepository
                 .findByUserIdAndWakeDateGreaterThanEqualOrderByWakeDateAsc(
                         userId, today.minusDays(SleepDtos.HISTORY_DAYS - 1));
-        List<Night> nights = entries.stream()
-                .map(e -> new Night(e.getWakeDate(), e.getBedMinute(), e.getWakeMinute(),
-                        e.getQuality(), e.isAlarm()))
-                .toList();
+        List<Night> nights = entries.stream().map(SleepService::night).toList();
         return new SleepResponse(today, user.getSleepNeedMinutes(), user.getSleepTargetWake(),
                 user.getSleepTargetFrom(),
                 entries.stream().map(SleepDtos::toResponse).toList(),
@@ -68,7 +74,7 @@ public class SleepService {
     public EntryResponse save(Long userId, LocalDate wakeDate, EntryRequest request) {
         User user = load(userId);
         return SleepDtos.toResponse(write(user, wakeDate, request.bedMinute(), request.wakeMinute(),
-                request.quality(), request.alarm(), request.note()));
+                request.quality(), request.alarm(), request.note(), request.extra()));
     }
 
     /**
@@ -96,13 +102,44 @@ public class SleepService {
                         "Give both times for " + night.wakeDate() + ", or neither to clear it");
             }
             write(user, night.wakeDate(), night.bedMinute(), night.wakeMinute(), night.quality(),
-                    night.alarm(), night.note());
+                    night.alarm(), night.note(), night.extra());
         }
         return get(userId);
     }
 
+    /** What the coach reads from an entry: the night's span and all it slept. */
+    static Night night(SleepEntry e) {
+        List<int[]> others = e.getExtra().stream()
+                .map(x -> new int[] {x.getBedMinute(), x.getWakeMinute()})
+                .toList();
+        int[] span = SleepMath.span(e.getBedMinute(), e.getWakeMinute(), others, BROKEN_NIGHT_GAP);
+        return new Night(e.getWakeDate(), span[0], span[1], e.getQuality(), e.isAlarm(),
+                e.durationMinutes());
+    }
+
+    /**
+     * Checks the other sleeps of a night: none empty, none overlapping the
+     * main sleep or each other.
+     */
+    static void checkSessions(int bedMinute, int wakeMinute, List<Session> extra) {
+        List<int[]> all = new ArrayList<>();
+        all.add(new int[] {bedMinute, wakeMinute});
+        for (Session x : extra) {
+            if (SleepMath.duration(x.bedMinute(), x.wakeMinute()) == 0) {
+                throw ApiException.badRequest("A sleep can't start and end at the same time");
+            }
+            for (int[] other : all) {
+                if (SleepMath.overlap(other[0], other[1], x.bedMinute(), x.wakeMinute())) {
+                    throw ApiException.badRequest("Two sleeps of the same night overlap");
+                }
+            }
+            all.add(new int[] {x.bedMinute(), x.wakeMinute()});
+        }
+    }
+
+    /** {@code extra}: the night's other sleeps, or null to keep the ones it has. */
     private SleepEntry write(User user, LocalDate wakeDate, int bedMinute, int wakeMinute,
-                             Integer quality, Boolean alarm, String rawNote) {
+                             Integer quality, Boolean alarm, String rawNote, List<Session> extra) {
         if (wakeDate.isAfter(today(user))) {
             throw ApiException.badRequest("The morning of " + wakeDate + " hasn't come yet");
         }
@@ -116,8 +153,15 @@ public class SleepService {
                     fresh.setWakeDate(wakeDate);
                     return fresh;
                 });
+        List<Session> sessions = extra != null ? extra
+                : entry.getExtra().stream()
+                        .map(x -> new Session(x.getBedMinute(), x.getWakeMinute()))
+                        .toList();
+        checkSessions(bedMinute, wakeMinute, sessions);
         entry.setBedMinute(bedMinute);
         entry.setWakeMinute(wakeMinute);
+        entry.getExtra().clear();
+        sessions.forEach(x -> entry.getExtra().add(new SleepSession(x.bedMinute(), x.wakeMinute())));
         entry.setQuality(quality);
         entry.setAlarm(Boolean.TRUE.equals(alarm));
         String note = rawNote == null ? null : rawNote.strip();

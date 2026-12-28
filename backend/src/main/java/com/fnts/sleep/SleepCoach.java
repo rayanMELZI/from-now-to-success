@@ -48,10 +48,23 @@ public final class SleepCoach {
 
     public enum Level { GOOD, OKAY, ROUGH, HARD }
 
+    /**
+     * A night as the coach reads it: when it started and ended (a broken
+     * night spans all its pieces) and how long was really slept.
+     *
+     * @param asleep minutes slept, every sleep of the night counted
+     */
     public record Night(LocalDate wakeDate, int bedMinute, int wakeMinute, Integer quality,
-                        boolean alarm) {
+                        boolean alarm, int asleep) {
+        /** A night slept in one go. */
+        public Night(LocalDate wakeDate, int bedMinute, int wakeMinute, Integer quality,
+                     boolean alarm) {
+            this(wakeDate, bedMinute, wakeMinute, quality, alarm,
+                    SleepMath.duration(bedMinute, wakeMinute));
+        }
+
         int duration() {
-            return SleepMath.duration(bedMinute, wakeMinute);
+            return asleep;
         }
 
         int mid() {

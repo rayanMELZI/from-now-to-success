@@ -3,13 +3,38 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { SleepEntry } from "@/lib/types";
-import { clock, dayLabel, hours, nightTone, rangeLabel, shiftDate } from "@/lib/sleep";
+import {
+  clock,
+  dayLabel,
+  duration,
+  hours,
+  nightTone,
+  offsetFrom,
+  rangeLabel,
+  shiftDate,
+} from "@/lib/sleep";
 import { Segmented } from "@/components/ui/Segmented";
+
+// Minutes after noon of the evening before.
+const fromNoon = (minute: number) => (((minute - 720) % 1440) + 1440) % 1440;
+
+/** Every sleep of a night on the axis: [start, end], the main one first. */
+const piecesOf = (e: SleepEntry) => {
+  const main = fromNoon(e.bedMinute);
+  return [
+    [main, main + duration(e.bedMinute, e.wakeMinute)],
+    ...e.extra.map((x) => {
+      const start = main + offsetFrom(e.bedMinute, e.wakeMinute, x.bedMinute, x.wakeMinute);
+      return [start, start + duration(x.bedMinute, x.wakeMinute)];
+    }),
+  ];
+};
 
 /**
  * The sleep log as a notebook page: one row per morning, the hours across,
- * a bar from bedtime to wake-up. Straight columns mean a steady clock; a bar
- * that wanders right is a clock drifting later.
+ * a bar from bedtime to wake-up — one per sleep when a night had more than
+ * one (a nap, a night broken in two), the others lighter. Straight columns
+ * mean a steady clock; a bar that wanders right is a clock drifting later.
  *
  * Times sit on an axis that starts at noon, so a night never breaks at
  * midnight. Each row is a button: an empty one logs that night, a full one
@@ -49,18 +74,16 @@ export function SleepChart({
     [length, end],
   );
 
-  // Minutes after noon of the evening before.
-  const fromNoon = (minute: number) => (((minute - 720) % 1440) + 1440) % 1440;
-
   const { lo, hi } = useMemo(() => {
     let lo = fromNoon(21 * 60);
     let hi = fromNoon(9 * 60);
     for (const date of days) {
       const e = byDate.get(date);
       if (!e) continue;
-      const start = fromNoon(e.bedMinute);
-      lo = Math.min(lo, start);
-      hi = Math.max(hi, start + e.durationMinutes);
+      for (const [start, end] of piecesOf(e)) {
+        lo = Math.min(lo, start);
+        hi = Math.max(hi, end);
+      }
     }
     for (const line of [targetWake, bodyWake]) {
       if (line !== null) hi = Math.max(hi, fromNoon(line));
@@ -180,7 +203,9 @@ export function SleepChart({
           )}
           {days.map((date) => {
             const e = byDate.get(date);
-            const start = e ? fromNoon(e.bedMinute) : 0;
+            const others = e?.extra.length
+              ? ` + ${e.extra.map((x) => `${clock(x.bedMinute)} → ${clock(x.wakeMinute)}`).join(", ")}`
+              : "";
             return (
               <button
                 key={date}
@@ -189,21 +214,31 @@ export function SleepChart({
                 className="group relative block h-[18px] w-full hover:bg-accent-soft/60"
                 aria-label={
                   e
-                    ? `${dayLabel(date)}: ${clock(e.bedMinute)} to ${clock(e.wakeMinute)}, edit`
+                    ? `${dayLabel(date)}: ${clock(e.bedMinute)} to ${clock(e.wakeMinute)}${others}, edit`
                     : `${dayLabel(date)}: log this night`
                 }
                 title={
                   e
-                    ? `${dayLabel(date)} · ${clock(e.bedMinute)} → ${clock(e.wakeMinute)} · ${hours(e.durationMinutes)}${e.alarm ? " · alarm" : ""}`
+                    ? `${dayLabel(date)} · ${clock(e.bedMinute)} → ${clock(e.wakeMinute)}${others} · ${hours(e.durationMinutes)}${e.alarm ? " · alarm" : ""}`
                     : "Log this night"
                 }
               >
-                {e && (
-                  <span
-                    className={`absolute inset-y-[2px] rounded-sm ${nightTone(e.durationMinutes, need)}`}
-                    style={{ left: pct(start), width: pct(lo + e.durationMinutes) }}
-                  />
-                )}
+                {e &&
+                  piecesOf(e).map(([start, end], i) => {
+                    // A piece past the axis is cut at its edge.
+                    const from = Math.max(lo, start);
+                    const to = Math.min(hi, end);
+                    if (to <= from) return null;
+                    return (
+                      <span
+                        key={i}
+                        className={`absolute inset-y-[2px] rounded-sm ${nightTone(e.durationMinutes, need)} ${
+                          i > 0 ? "opacity-60" : ""
+                        }`}
+                        style={{ left: pct(from), width: pct(lo + to - from) }}
+                      />
+                    );
+                  })}
               </button>
             );
           })}

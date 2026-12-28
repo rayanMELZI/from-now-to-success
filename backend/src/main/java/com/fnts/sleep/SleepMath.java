@@ -28,6 +28,52 @@ public final class SleepMath {
         return wrap(bedMinute + duration(bedMinute, wakeMinute) / 2);
     }
 
+    /** Whether two stretches of the clock share any minute, across midnight if need be. */
+    public static boolean overlap(int bedA, int wakeA, int bedB, int wakeB) {
+        return Math.floorMod(bedB - bedA, DAY) < duration(bedA, wakeA)
+                || Math.floorMod(bedA - bedB, DAY) < duration(bedB, wakeB);
+    }
+
+    /**
+     * Where another sleep starts, in minutes from the main sleep's bedtime:
+     * on whichever side of it its middle is nearest. A 14:00 nap after a
+     * 23:00 → 07:00 night comes after it (+900), a 19:00 doze before (-240).
+     */
+    public static int offsetFrom(int mainBed, int mainWake, int bed, int wake) {
+        int start = Math.floorMod(bed - mainBed, DAY);
+        double gap = start + duration(bed, wake) / 2.0 - duration(mainBed, mainWake) / 2.0;
+        return gap > DAY / 2.0 ? start - DAY : start;
+    }
+
+    /**
+     * The stretch a broken night really spans: the main sleep, grown by the
+     * other sleeps that come within {@code maxGap} minutes of it — asleep at
+     * 23:00, up at 2, back to sleep from 3 to 7 is a night from 23:00 to 7.
+     * A nap far from the night is left out. Returns {bed, wake}.
+     */
+    public static int[] span(int mainBed, int mainWake, List<int[]> others, int maxGap) {
+        int lo = 0;
+        int hi = duration(mainBed, mainWake);
+        boolean grown = true;
+        while (grown) {
+            grown = false;
+            for (int[] other : others) {
+                int start = offsetFrom(mainBed, mainWake, other[0], other[1]);
+                int end = start + duration(other[0], other[1]);
+                if (start <= hi + maxGap && end > hi) {
+                    hi = end;
+                    grown = true;
+                }
+                if (end >= lo - maxGap && start < lo) {
+                    lo = start;
+                    grown = true;
+                }
+            }
+        }
+        if (hi - lo >= DAY) return new int[] {mainBed, mainWake};
+        return new int[] {wrap(mainBed + lo), wrap(mainBed + hi)};
+    }
+
     /** How far {@code a} is after {@code b}, the short way round: -719..720. */
     public static int signedDiff(int a, int b) {
         int d = Math.floorMod(a - b, DAY);

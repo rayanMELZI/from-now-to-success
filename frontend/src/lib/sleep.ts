@@ -29,6 +29,26 @@ export function duration(bed: number, wake: number): number {
   return (((wake - bed) % 1440) + 1440) % 1440;
 }
 
+/** Sleeps a night may hold beside the main one (as the server allows). */
+export const MAX_EXTRA_SLEEPS = 4;
+
+/** Whether two stretches of the clock share any minute, across midnight if need be. */
+export function overlap(bedA: number, wakeA: number, bedB: number, wakeB: number): boolean {
+  const mod = (n: number) => ((n % 1440) + 1440) % 1440;
+  return mod(bedB - bedA) < duration(bedA, wakeA) || mod(bedA - bedB) < duration(bedB, wakeB);
+}
+
+/**
+ * Where another sleep starts, in minutes from the main sleep's bedtime: on
+ * whichever side of the night its middle is nearest — a 14:00 nap after a
+ * 23:00 → 07:00 night lands after it, a 19:00 doze before.
+ */
+export function offsetFrom(mainBed: number, mainWake: number, bed: number, wake: number): number {
+  const start = (((bed - mainBed) % 1440) + 1440) % 1440;
+  const gap = start + duration(bed, wake) / 2 - duration(mainBed, mainWake) / 2;
+  return gap > 720 ? start - 1440 : start;
+}
+
 /** yyyy-mm-dd shifted by whole days; noon UTC sidesteps DST. */
 export function shiftDate(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);

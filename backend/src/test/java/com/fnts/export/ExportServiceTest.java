@@ -76,13 +76,25 @@ class ExportServiceTest {
 
     @Test
     void sleepTableGivesHoursSleptInDecimals() {
-        SleepNight night = new SleepNight(MONDAY, "23:30", "07:15", 465, 4, true, null);
+        SleepNight night = new SleepNight(MONDAY, "23:30", "07:15", 465, 4, true, null, List.of());
         Export data = new Export(ExportDtos.FORMAT, Instant.now(), null, List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(night));
 
         String[] lines = ExportService.sleepCsv(data).split("\r\n");
-        assertEquals("wake_date,weekday,bedtime,wake_time,hours_slept,quality,alarm,note", lines[0]);
-        assertEquals(MONDAY + ",Mon,23:30,07:15,7.8,4,true,", lines[1]);
+        assertEquals("wake_date,weekday,bedtime,wake_time,hours_slept,quality,alarm,note,other_sleeps",
+                lines[0]);
+        assertEquals(MONDAY + ",Mon,23:30,07:15,7.8,4,true,,", lines[1]);
+    }
+
+    @Test
+    void sleepTableListsTheOtherSleepsOfANight() {
+        SleepNight night = new SleepNight(MONDAY, "23:00", "02:00", 450, null, false, null,
+                List.of("03:00-07:00", "14:00-14:30"));
+        Export data = new Export(ExportDtos.FORMAT, Instant.now(), null, List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(night));
+
+        String[] lines = ExportService.sleepCsv(data).split("\r\n");
+        assertEquals(MONDAY + ",Mon,23:00,02:00,7.5,,false,,03:00-07:00; 14:00-14:30", lines[1]);
     }
 
     private static CheckinEntry checkin(LocalDate date, String status) {

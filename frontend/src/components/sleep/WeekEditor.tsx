@@ -22,6 +22,9 @@ interface Row {
   quality: number | null;
   alarm: boolean;
   note: string | null;
+  /** Minutes of the night's other sleeps, kept as they are: the night form edits them. */
+  extraMinutes: number;
+  extraCount: number;
 }
 
 export interface BatchNight {
@@ -43,6 +46,8 @@ function toRow(date: string, entry: SleepEntry | undefined): Row {
     quality: entry?.quality ?? null,
     alarm: entry?.alarm ?? false,
     note: entry?.note ?? null,
+    extraMinutes: (entry?.extra ?? []).reduce((sum, x) => sum + duration(x.bedMinute, x.wakeMinute), 0),
+    extraCount: entry?.extra.length ?? 0,
   };
 }
 
@@ -54,6 +59,8 @@ const same = (a: Row, b: Row) =>
  * what is already logged filled in, the rest blank. Type over anything, copy
  * the night above, or empty both times to clear one; only what changed is
  * sent, all in one go. The arrows walk back week by week, as far as you like.
+ * The grid holds the main sleep of each night; naps and second halves logged
+ * in the night form are kept as they are and counted in the length.
  */
 export function WeekEditor({
   today,
@@ -255,7 +262,16 @@ export function WeekEditor({
                         type="button"
                         className="btn-icon h-8 w-8"
                         onClick={() =>
-                          update(i, { bed: "", wake: "", quality: null, alarm: false, note: null })
+                          update(i, {
+                            bed: "",
+                            wake: "",
+                            quality: null,
+                            alarm: false,
+                            note: null,
+                            // Clearing a night drops its other sleeps too.
+                            extraMinutes: 0,
+                            extraCount: 0,
+                          })
                         }
                         title="Clear this night"
                         aria-label={`${dayLabel(row.date)}: clear this night`}
@@ -268,7 +284,14 @@ export function WeekEditor({
                 {(row.bed || row.wake) && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-16 text-xs">
                     <span className={issue ? "text-red-600 dark:text-red-400" : "text-ink-faint"}>
-                      {issue ?? (length !== null ? hours(length) : "")}
+                      {issue ??
+                        (length !== null
+                          ? `${hours(length + row.extraMinutes)}${
+                              row.extraCount > 0
+                                ? ` with ${row.extraCount} other sleep${row.extraCount > 1 ? "s" : ""}`
+                                : ""
+                            }`
+                          : "")}
                     </span>
                     <select
                       aria-label={`${dayLabel(row.date)}: how rested`}
