@@ -70,6 +70,7 @@ public final class SleepMath {
                 }
             }
         }
+        if (hi - lo >= DAY) return new int[] {mainBed, mainWake};
         return new int[] {wrap(mainBed + lo), wrap(mainBed + hi)};
     }
 
