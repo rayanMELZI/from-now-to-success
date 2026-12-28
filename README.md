@@ -43,8 +43,8 @@ cells on the map — from *now* to *success*.
   towards the night's length, average and debt, and the chart draws each
   one. Sleeps less than two hours apart are one night for the body clock
   (asleep 23:00, awake at 2, back to sleep 3 → 7 is a night from 23:00 to
-  7); a nap later in the day leaves the clock alone. From the last two weeks it reads your
-  **body clock** (when you really wake, recent nights weighing most), your
+  7); a nap later in the day leaves the clock alone. From the last two
+  weeks it reads your **body clock** (when you really wake, recent nights weighing most), your
   average night, sleep debt, regularity, weekend shift and alarm use. Set a
   wake-up goal and a first morning, and the **wake-up plan** rates each
   morning (hard, rough, okay, good) with a bedtime for the night before, what
